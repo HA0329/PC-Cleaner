@@ -76,7 +76,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          python -m pytest -q 2>&1 | tee pytest.log
+          python -m pytest -q --cov=pc_cleaner --cov-report=term-missing --cov-report=xml 2>&1 | tee pytest.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             echo "::group::--- 失败详情（pytest.log 摘要） ---"
@@ -134,4 +134,12 @@ jobs:
         with:
           name: pytest-log-${{ matrix.os }}-py${{ matrix.python-version }}
           path: pytest.log
+          if-no-files-found: ignore
+
+      - name: 上传覆盖率报告（coverage.xml）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.os }}-py${{ matrix.python-version }}
+          path: coverage.xml
           if-no-files-found: ignore

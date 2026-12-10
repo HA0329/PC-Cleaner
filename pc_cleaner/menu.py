@@ -840,6 +840,77 @@ def _basket_totals(basket: dict[int, CategoryResult]) -> tuple[int, int, int]:
     )
 
 
+def _resolve_target_expression(
+    raw: str,
+    results: list[CategoryResult],
+    rows: list[int],
+    sort_by: str = "size_desc",
+) -> tuple[dict[int, CategoryResult], list[str]]:
+    """解析 ``1.2,3.4`` 形式的跨分类目标表达式。
+
+    返回 ``(分类编号 -> 子集, 错误列表)``。解析是原子的：只要有一个
+    分类/目标编号无效，就返回空更新，避免“部分生效”让用户误以为都选中了。
+    目标编号使用当前 ``sort_by`` 排序后的编号，与详情页一致。
+    """
+    tokens = _split_choice_tokens(raw)
+    if not tokens:
+        return {}, ["表达式为空"]
+    if any("." not in tok for tok in tokens):
+        return {}, ["请使用 分类.目标 形式，例如 1.2,3.4"]
+
+    picks: dict[int, list[int]] = {}
+    errors: list[str] = []
+    n = len(rows)
+    for tok in tokens:
+        cat_raw, _, target_raw = tok.partition(".")
+        if not cat_raw.isdigit():
+            errors.append(f"无效分类编号: {tok}")
+            continue
+        oi = int(cat_raw)
+        if not 1 <= oi <= n:
+            errors.append(f"分类编号超出范围: {cat_raw}")
+            continue
+        res = results[rows[oi - 1]]
+        ordered = res.sorted_targets(sort_by)
+        total = len(ordered)
+        idxs: list[int] = []
+        if target_raw in ("all", "*"):
+            idxs = list(range(1, total + 1))
+        else:
+            for part in target_raw.split("+"):
+                if part.isdigit():
+                    idx = int(part)
+                    if 1 <= idx <= total:
+                        idxs.append(idx)
+                    else:
+                        errors.append(
+                            f"目标编号超出范围: {cat_raw}.{part}（共 {total} 个）"
+                        )
+                elif "-" in part:
+                    expanded = _expand_range(part, total)
+                    if expanded:
+                        idxs.extend(expanded)
+                    else:
+                        errors.append(f"无效目标范围: {cat_raw}.{part}")
+                else:
+                    errors.append(f"无效目标编号: {cat_raw}.{part}")
+        if idxs:
+            picks.setdefault(oi, []).extend(idxs)
+
+    if errors:
+        return {}, errors
+
+    updates: dict[int, CategoryResult] = {}
+    for oi, idxs in picks.items():
+        res = results[rows[oi - 1]]
+        subset = _subset_category(
+            res, ",".join(str(i) for i in sorted(set(idxs))), sort_by
+        )
+        if subset is not None:
+            updates[oi] = subset
+    return updates, []
+
+
 def _print_target_basket(
     results: list[CategoryResult],
     rows: list[int],
@@ -874,7 +945,8 @@ def _print_target_basket(
     )
     if not basket:
         _echo(dim("  尚未选择目标；输入分类编号进入该分类逐项勾选。"))
-    _echo(dim("  输入分类编号进入勾选；0=清空；回车/done=完成；q=返回菜单。"))
+    _echo(dim("  输入分类编号进入勾选；也可直接输入 1.2,3.4（分类.目标）。"))
+    _echo(dim("  0=清空；回车/done=完成；q=返回菜单。"))
 
 
 def _target_basket_loop(
@@ -893,7 +965,7 @@ def _target_basket_loop(
     while True:
         _print_target_basket(results, rows, basket)
         try:
-            raw = input("  选择分类（编号/0/回车/done/q）: ").strip()
+            raw = input("  选择分类/表达式（编号/1.2,3.4/0/回车/done/q）: ").strip()
         except (EOFError, KeyboardInterrupt):
             print()
             _echo(dim("  已取消逐项目标选择。"))
@@ -909,7 +981,21 @@ def _target_basket_loop(
             continue
         if raw.lower() in ("h", "help", "?", "？"):
             _echo(dim("  输入分类编号后，再输入该分类的目标编号（支持 1,3-5/all/0）。"))
+            _echo(dim("  也可直接输入 1.2,3.4（分类.目标；支持 1.2-4、2.all、1.2+3）。"))
             _echo(dim("  0=取消该分类已选目标；回车=返回本表；q=返回主菜单。"))
+            continue
+        if "." in raw:
+            updates, errors = _resolve_target_expression(raw, results, rows, sort_by)
+            if errors:
+                for err in errors[:5]:
+                    _echo(red(f"  {err}"))
+                if len(errors) > 5:
+                    _echo(dim(f"  还有 {len(errors) - 5} 个错误未显示。"))
+                continue
+            basket.update(updates)
+            cats, targets, size = _basket_totals(basket)
+            _echo(green(f"  已应用 {len(updates)} 个分类的目标表达式；"
+                        f"当前已选 {cats} 个分类 / {targets} 个目标 / {format_size(size)}"))
             continue
         if not raw.isdigit():
             _echo(red("  请输入分类编号，或输入 0/回车/q。"))

@@ -1,7 +1,7 @@
 # 🧹 PC Junk Cleaner
 
 > **Windows-only** 的个人电脑安全垃圾清理工具：先扫描、再确认，默认进回收站，可撤销。
-> 当前版本 **0.9.26**（版本记录见 [CHANGELOG.md](CHANGELOG.md)）；内置 **40 个分类、390 条内置规则**
+> 当前版本 **0.9.27**（版本记录见 [CHANGELOG.md](CHANGELOG.md)）；内置 **40 个分类、390 条内置规则**
 > （40 分类 390 目标），其中 35 条深度规则。
 
 ```powershell
@@ -43,7 +43,7 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 - **自动化友好**：固定退出码 + JSON 信封；`--mcp` 默认只读，写能力需显式开启。
 - **规则可信度**：40 分类 / 390 目标带来源、置信度与风险理由；`--validate-rules` 输出摘要，完整清单见 [docs/rules-audit.md](docs/rules-audit.md)。
 - **分组视图**：汇总表按系统/软件/开发/下载/痕迹/快捷方式/高级折叠 40 个分类，窄终端不折行。
-- **逐项目标选择**：`o` 进入跨分类勾选表，可多次进入不同分类累计目标；`o <分类编号>` 保留单分类快捷方式。
+- **逐项目标选择**：`o` 进入跨分类勾选表，支持 `1.2,3.4` 直接表达式，也可多次进入分类累计；`o <分类编号>` 保留单分类快捷方式。
 - **工程质量**：`ruff` + `mypy` 进入 CI；测试见下方。
 
 > 注册表只做 `--registry-scan` 只读报告，**不提供删除入口**：删注册表不释放磁盘空间，误删风险高。
@@ -145,7 +145,7 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 | `--show-rules` / `--validate-rules` / `--audit-rules` | 展示规则 / 校验（含可信度摘要）/ 本机存活性审计 |
 | `--admin` | UAC 提权重启（系统分类需要） |
 
-**菜单键**：`p` 推荐 · 编号（支持 `1,3-5`）· `o` 跨分类逐项目标 · `all` · `r` 回收站 · `d` 详情 · `t` 树形 ·
+**菜单键**：`p` 推荐 · 编号（支持 `1,3-5`）· `o` 跨分类逐项目标（支持 `1.2,3.4`）· `all` · `r` 回收站 · `d` 详情 · `t` 树形 ·
 `s` 排序 · `x` 高风险 · `D` 深度 · `e` 提权 · `f` 重扫 · `u` 撤销 · `h` 帮助 · `q` 退出。
 
 常见用法：
@@ -213,7 +213,7 @@ python -m pc_cleaner --mcp --mcp-allow-delete    # 额外暴露 delete/undo
 ```
 pc_cleaner/   # cli、menu、scanner、engine、rules、lnk、registry、health、mcp、history...
 docs/         # json-contract.md、mcp.md、changelog-archive.md
-tests/                     # 475 个单元测试
+tests/                     # 478 个单元测试
 ```
 
 ---
@@ -224,7 +224,7 @@ tests/                     # 475 个单元测试
 pip install -e ".[dev]"
 python -m ruff check pc_cleaner tests   # 未使用导入 / 导入顺序 / 常见 bug
 python -m mypy                         # win32 平台，含未注解函数
-pytest        # 475 passed（Windows；须在项目根目录运行）
+pytest        # 478 passed（Windows；须在项目根目录运行）
 pytest --cov=pc_cleaner --cov-report=term-missing   # 覆盖率（Windows CI 会上传 coverage.xml）
 ```
 

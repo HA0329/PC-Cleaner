@@ -1,4 +1,4 @@
-# 规则可信度审计（v0.9.21）
+# 规则可信度审计（v0.9.22）
 
 > 本文由 `tools/audit_rules.py` 从 `pc_cleaner/rules.json` 生成，请勿手工编辑。
 > 审计目标是“规则是否有可追溯的依据、是否标清风险”，不是在 Windows 上逐条复验路径。
@@ -14,12 +14,12 @@
 
 | 指标 | 数值 |
 | --- | --- |
-| 分类 | 36 |
-| 目标 | 300 |
-| 有证据分类 | 36 |
-| high / medium / low | 3 / 30 / 3 |
-| safe / moderate / risky 分类 | 11 / 18 / 7 |
-| 低置信度分类 | downloads, forensic_logs, extreme_stealth |
+| 分类 | 38 |
+| 目标 | 330 |
+| 有证据分类 | 38 |
+| high / medium / low | 3 / 30 / 5 |
+| safe / moderate / risky 分类 | 11 / 20 / 7 |
+| 低置信度分类 | downloads, forensic_logs, extreme_stealth, virtualization_caches, remote_desktop_caches |
 
 ## 证据来源
 
@@ -32,6 +32,13 @@
 | `mozilla-support` | vendor-doc | Mozilla Support：Firefox 配置与缓存位置 | https://support.mozilla.org/ |
 | `opera-support` | vendor-doc | Opera 官方论坛：缓存目录 | https://forums.opera.com/topic/10900/cache-folder-for-o30/1 |
 | `zoom-support` | vendor-doc | Zoom Support：清除缓存与 Cookie | https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0079998 |
+| `vmware-support` | vendor-doc | VMware 官方知识库 | https://kb.vmware.com/ |
+| `docker-docs` | vendor-doc | Docker Desktop 文档 | https://docs.docker.com/desktop/ |
+| `todesk-support` | vendor-doc | ToDesk 官方支持 | https://www.todesk.com/ |
+| `sunlogin-support` | vendor-doc | 向日葵远程控制服务支持 | https://sunlogin.oray.com/ |
+| `anydesk-support` | vendor-doc | AnyDesk 支持中心 | https://support.anydesk.com/ |
+| `teamviewer-support` | vendor-doc | TeamViewer 支持 | https://www.teamviewer.com/en/support/ |
+| `microsoft-iis` | vendor-doc | Microsoft IIS 文档 | https://learn.microsoft.com/iis/ |
 
 ## 分类总表
 
@@ -56,7 +63,7 @@
 | `system_admin` | 系统深度清理(需管理员) | moderate | 20 | medium | `microsoft-learn`, `dism-plus-plus`, `local-observation` | 管理员 |
 | `forensic_logs` | Windows 事件日志(高风险) | risky | 3 | low | `microsoft-learn`, `dism-plus-plus`, `local-observation` | 管理员 / 不随 --all |
 | `system_wer` | Windows 错误报告归档(需管理员) | moderate | 3 | medium | `microsoft-learn`, `dism-plus-plus` | 管理员 |
-| `system_logs` | 系统日志与诊断残留 | moderate | 25 | medium | `microsoft-learn`, `dism-plus-plus`, `local-observation` | 管理员 |
+| `system_logs` | 系统日志与诊断残留 | moderate | 31 | medium | `microsoft-learn`, `dism-plus-plus`, `local-observation` | 管理员 |
 | `windows_old` | 旧版 Windows 残留 | risky | 1 | medium | `microsoft-learn`, `dism-plus-plus` | 管理员 |
 | `dev_purge` | 项目构建产物(高风险) | risky | 1 | medium | `bleachbit`, `local-observation` | — |
 | `browser_privacy` | 浏览器隐私数据(高风险) | risky | 9 | medium | `bleachbit`, `local-observation` | — |
@@ -73,6 +80,8 @@
 | `extreme_stealth` | 变态级隐蔽缓存(系统账户/下载中断/媒体应用) | moderate | 13 | low | `local-observation`, `dism-plus-plus` | 管理员 |
 | `broken_shortcuts` | 失效快捷方式 | risky | 3 | medium | `local-observation` | — |
 | `usage_traces` | 使用痕迹 | moderate | 3 | medium | `microsoft-learn`, `local-observation` | 不随 --all |
+| `virtualization_caches` | 虚拟机/容器缓存 | moderate | 12 | low | `local-observation`, `vmware-support`, `docker-docs` | 管理员 / 不随 --all |
+| `remote_desktop_caches` | 远程控制日志 | moderate | 12 | low | `local-observation`, `todesk-support`, `sunlogin-support`, `anydesk-support`, `teamviewer-support` | 管理员 / 不随 --all |
 
 ## 300 条目标明细
 
@@ -260,123 +269,153 @@
 | 180 | `system_wer` | clear_dir | %PROGRAMDATA%/Microsoft/Windows/WER/ReportArchive | 系统级 WER 报告归档 | ProgramData 下的系统级 WER 报告归档/队列/临时文件；只影响错误报告，不影响系统运行。 | 占用跳过 |
 | 181 | `system_wer` | clear_dir | %PROGRAMDATA%/Microsoft/Windows/WER/ReportQueue | 系统级 WER 报告队列 | ProgramData 下的系统级 WER 报告归档/队列/临时文件；只影响错误报告，不影响系统运行。 | 占用跳过 |
 | 182 | `system_wer` | clear_dir | %PROGRAMDATA%/Microsoft/Windows/WER/Temp | 系统级 WER 临时文件 | ProgramData 下的系统级 WER 报告归档/队列/临时文件；只影响错误报告，不影响系统运行。 | 占用跳过 |
-| 183 | `system_logs` | clear_dir | %WINDIR%/Logs/DISM | DISM 部署日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 184 | `system_logs` | clear_dir | %WINDIR%/Logs/CBS | CBS 组件服务日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 185 | `system_logs` | clear_dir | %WINDIR%/Logs/waasmedic | Windows 更新修复日志(waasmedic) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 186 | `system_logs` | clear_dir | %WINDIR%/Logs/MoSetup | 模块安装日志(MoSetup) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 187 | `system_logs` | clear_dir | %WINDIR%/Logs/SIH | 系统完整性诊断日志(SIH) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 188 | `system_logs` | clear_dir | %WINDIR%/Logs/WindowsUpdate | Windows 更新诊断日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 189 | `system_logs` | clear_dir | %WINDIR%/Logs/NetSetup | 网络安装日志(NetSetup) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 190 | `system_logs` | glob_files | %WINDIR%/Logs :: *.log | Windows 根目录日志文件 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 191 | `system_logs` | glob_files | %WINDIR%/Logs :: *.etl | Windows 根目录跟踪日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 192 | `system_logs` | glob_dirs | %WINDIR%/System32/LogFiles :: * | 系统 LogFiles 诊断日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 193 | `system_logs` | glob_files | %WINDIR%/INF :: setupapi.*.log | 驱动安装日志(setupapi) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 194 | `system_logs` | glob_files | %WINDIR%/INF :: setupact.log | 驱动安装日志(setupact) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 195 | `system_logs` | glob_files | %WINDIR%/INF :: setuperr.log | 驱动安装错误日志(setuperr) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 196 | `system_logs` | glob_files | %WINDIR% :: WindowsUpdate.log | Windows 更新日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 197 | `system_logs` | glob_files | %WINDIR% :: DtcInstall.log | DTC 安装日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 198 | `system_logs` | glob_files | %WINDIR% :: PFRO.log | 待处理文件重命名操作日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 199 | `system_logs` | clear_dir | %PROGRAMDATA%/USOShared/Logs | 更新编排服务日志(USOShared) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 200 | `system_logs` | clear_dir | %PROGRAMDATA%/USOPrivate/UpdateStore | 更新状态存储(USOPrivate)（清空后 Windows 更新历史/编排状态重置） | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | deep / 占用跳过 |
-| 201 | `system_logs` | clear_dir | %PROGRAMDATA%/Microsoft/Windows/DeliveryOptimization/Cache | 传递优化(P2P)缓存 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 202 | `system_logs` | glob_dirs | %PROGRAMDATA%/Microsoft/Windows/DeliveryOptimization :: Cache | 传递优化缓存(兼容路径) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 203 | `system_logs` | glob_files | %PROGRAMDATA%/Microsoft/Windows/DeliveryOptimization/Logs :: *.etl | 传递优化跟踪日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 204 | `system_logs` | clear_dir | %WINDIR%/Panther | 安装程序日志(Panther) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 205 | `system_logs` | glob_files | %WINDIR%/Panther :: *.log | 安装程序日志文件 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 206 | `system_logs` | clear_dir | %WINDIR%/debug | Windows 调试输出目录 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | 占用跳过 |
-| 207 | `system_logs` | clear_dir | %LOCALAPPDATA%/Microsoft/Windows/SettingSync | 设置同步缓存(SettingSync) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。 | deep / 占用跳过 |
-| 208 | `windows_old` | delete_dir | %SYSTEMDRIVE%/Windows.old | Windows.old 残留（不可恢复，建议优先用 设置→系统→存储） | C:\Windows.old 功能更新残留；删除不可恢复，且会影响“回退到上一版本”。risky、需管理员，优先建议用系统设置中的存储清理。 | — |
-| 209 | `dev_purge` | find_dirs | <CWD> :: names=node_modules,dist,build,target,.next,.nuxt,.output,coverage | 散落构建产物 | 当前目录下 node_modules/dist/build/target/.next/.nuxt/.output/coverage；删除后需重新安装或构建，risky。 | — |
-| 210 | `browser_privacy` | glob_files | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Cookies | Edge Cookie | Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。 | 占用跳过 |
-| 211 | `browser_privacy` | glob_files | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Network/Cookies | Edge Cookie(新版路径) | Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。 | 占用跳过 |
-| 212 | `browser_privacy` | glob_files | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */History | Edge 浏览历史 | Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。 | 占用跳过 |
-| 213 | `browser_privacy` | glob_files | %LOCALAPPDATA%/Google/Chrome/User Data :: */Cookies | Chrome Cookie | Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。 | 占用跳过 |
-| 214 | `browser_privacy` | glob_files | %LOCALAPPDATA%/Google/Chrome/User Data :: */Network/Cookies | Chrome Cookie(新版路径) | Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。 | 占用跳过 |
-| 215 | `browser_privacy` | glob_files | %LOCALAPPDATA%/Google/Chrome/User Data :: */History | Chrome 浏览历史 | Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。 | 占用跳过 |
-| 216 | `browser_privacy` | glob_files | %APPDATA%/Mozilla/Firefox/Profiles :: */cookies.sqlite | Firefox Cookie | Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。 | 占用跳过 |
-| 217 | `browser_privacy` | glob_files | %APPDATA%/Mozilla/Firefox/Profiles :: */places.sqlite | Firefox 浏览历史 | Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。 | 占用跳过 |
-| 218 | `browser_privacy` | glob_files | %APPDATA%/Mozilla/Firefox/Profiles :: */favicons.sqlite | Firefox 历史图标 | Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。 | 占用跳过 |
-| 219 | `browser_data` | glob_dirs | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Local Storage | Edge DOM/本地存储 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 220 | `browser_data` | glob_dirs | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Session Storage | Edge 会话存储 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 221 | `browser_data` | glob_dirs | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Sessions | Edge 会话 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 222 | `browser_data` | clear_dir | %LOCALAPPDATA%/Microsoft/Edge/User Data/Sync Data | Edge 同步数据（清空后需重新登录并全量重新同步） | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | deep / 占用跳过 |
-| 223 | `browser_data` | glob_files | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Web Data | Edge 表单记录/搜索引擎 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 224 | `browser_data` | glob_files | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Login Data | Edge 登录密码 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 225 | `browser_data` | glob_files | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Login Data For Account | Edge 账户登录数据 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 226 | `browser_data` | glob_files | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Preferences | Edge 站点偏好/默认搜索引擎 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 227 | `browser_data` | glob_files | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Current Session | Edge 当前会话 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 228 | `browser_data` | glob_files | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Current Tabs | Edge 当前标签页 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 229 | `browser_data` | glob_dirs | %LOCALAPPDATA%/Google/Chrome/User Data :: */Local Storage | Chrome DOM/本地存储 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 230 | `browser_data` | glob_dirs | %LOCALAPPDATA%/Google/Chrome/User Data :: */Session Storage | Chrome 会话存储 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 231 | `browser_data` | glob_dirs | %LOCALAPPDATA%/Google/Chrome/User Data :: */Sessions | Chrome 会话 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 232 | `browser_data` | clear_dir | %LOCALAPPDATA%/Google/Chrome/User Data/Sync Data | Chrome 同步数据（清空后需重新登录并全量重新同步） | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | deep / 占用跳过 |
-| 233 | `browser_data` | glob_files | %LOCALAPPDATA%/Google/Chrome/User Data :: */Web Data | Chrome 表单记录/搜索引擎 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 234 | `browser_data` | glob_files | %LOCALAPPDATA%/Google/Chrome/User Data :: */Login Data | Chrome 登录密码 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 235 | `browser_data` | glob_files | %LOCALAPPDATA%/Google/Chrome/User Data :: */Login Data For Account | Chrome 账户登录数据 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 236 | `browser_data` | glob_files | %LOCALAPPDATA%/Google/Chrome/User Data :: */Preferences | Chrome 站点偏好/默认搜索引擎 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 237 | `browser_data` | glob_files | %LOCALAPPDATA%/Google/Chrome/User Data :: */Current Session | Chrome 当前会话 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 238 | `browser_data` | glob_files | %LOCALAPPDATA%/Google/Chrome/User Data :: */Current Tabs | Chrome 当前标签页 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 239 | `browser_data` | glob_files | %APPDATA%/Mozilla/Firefox/Profiles :: */formhistory.sqlite | Firefox 表单历史 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 240 | `browser_data` | glob_files | %APPDATA%/Mozilla/Firefox/Profiles :: */logins.json | Firefox 登录密码 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 241 | `browser_data` | glob_files | %APPDATA%/Mozilla/Firefox/Profiles :: */content-prefs.sqlite | Firefox 站点偏好 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 242 | `browser_data` | glob_files | %APPDATA%/Mozilla/Firefox/Profiles :: */permissions.sqlite | Firefox 站点权限 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 243 | `browser_data` | glob_files | %APPDATA%/Mozilla/Firefox/Profiles :: */search.json.mozlz4 | Firefox 搜索引擎 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 244 | `browser_data` | glob_dirs | %APPDATA%/Mozilla/Firefox/Profiles :: */sessionstore-backups | Firefox 会话备份 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 245 | `browser_data` | glob_files | %APPDATA%/Mozilla/Firefox/Profiles :: */sessionstore.jsonlz4 | Firefox 会话 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
-| 246 | `database_compact` | compact_db | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */History | Edge 历史库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
-| 247 | `database_compact` | compact_db | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Web Data | Edge 表单库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
-| 248 | `database_compact` | compact_db | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Login Data | Edge 登录库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
-| 249 | `database_compact` | compact_db | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Cookies | Edge Cookie 库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
-| 250 | `database_compact` | compact_db | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Network/Cookies | Edge Cookie 库压缩(新版) | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
-| 251 | `database_compact` | compact_db | %LOCALAPPDATA%/Google/Chrome/User Data :: */History | Chrome 历史库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
-| 252 | `database_compact` | compact_db | %LOCALAPPDATA%/Google/Chrome/User Data :: */Web Data | Chrome 表单库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
-| 253 | `database_compact` | compact_db | %LOCALAPPDATA%/Google/Chrome/User Data :: */Login Data | Chrome 登录库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
-| 254 | `database_compact` | compact_db | %LOCALAPPDATA%/Google/Chrome/User Data :: */Cookies | Chrome Cookie 库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
-| 255 | `database_compact` | compact_db | %LOCALAPPDATA%/Google/Chrome/User Data :: */Network/Cookies | Chrome Cookie 库压缩(新版) | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
-| 256 | `database_compact` | compact_db | %APPDATA%/Mozilla/Firefox/Profiles :: */places.sqlite | Firefox 历史库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
-| 257 | `database_compact` | compact_db | %APPDATA%/Mozilla/Firefox/Profiles :: */formhistory.sqlite | Firefox 表单库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
-| 258 | `webview2_caches` | glob_dirs | %LOCALAPPDATA%/Packages :: */LocalState/EBWebView/GrShaderCache | WebView2 图形缓存 | UWP/系统应用内嵌 WebView2 的图形、着色器、组件与崩溃转储缓存；可重建，不碰应用数据。 | 占用跳过 |
-| 259 | `webview2_caches` | glob_dirs | %LOCALAPPDATA%/Packages :: */LocalState/EBWebView/GPUPersistentCache | WebView2 GPU 持久缓存 | UWP/系统应用内嵌 WebView2 的图形、着色器、组件与崩溃转储缓存；可重建，不碰应用数据。 | 占用跳过 |
-| 260 | `webview2_caches` | glob_dirs | %LOCALAPPDATA%/Packages :: */LocalState/EBWebView/ShaderCache | WebView2 着色器缓存 | UWP/系统应用内嵌 WebView2 的图形、着色器、组件与崩溃转储缓存；可重建，不碰应用数据。 | 占用跳过 |
-| 261 | `webview2_caches` | glob_dirs | %LOCALAPPDATA%/Packages :: */LocalState/EBWebView/GraphiteDawnCache | WebView2 Dawn 缓存 | UWP/系统应用内嵌 WebView2 的图形、着色器、组件与崩溃转储缓存；可重建，不碰应用数据。 | 占用跳过 |
-| 262 | `webview2_caches` | glob_dirs | %LOCALAPPDATA%/Packages :: */LocalState/EBWebView/component_crx_cache | WebView2 组件缓存 | UWP/系统应用内嵌 WebView2 的图形、着色器、组件与崩溃转储缓存；可重建，不碰应用数据。 | 占用跳过 |
-| 263 | `webview2_caches` | glob_dirs | %LOCALAPPDATA%/Packages :: */LocalState/EBWebView/extensions_crx_cache | WebView2 扩展缓存 | UWP/系统应用内嵌 WebView2 的图形、着色器、组件与崩溃转储缓存；可重建，不碰应用数据。 | 占用跳过 |
-| 264 | `webview2_caches` | clear_dir | %LOCALAPPDATA%/Packages/Microsoft.WindowsStore_8wekyb3d8bbwe/LocalCache | Windows 商店缓存 | UWP/系统应用内嵌 WebView2 的图形、着色器、组件与崩溃转储缓存；可重建，不碰应用数据。 | deep / 占用跳过 |
-| 265 | `webview2_caches` | glob_dirs | %LOCALAPPDATA%/Packages :: */LocalState/EBWebView/Crashpad | WebView2 崩溃转储 | UWP/系统应用内嵌 WebView2 的图形、着色器、组件与崩溃转储缓存；可重建，不碰应用数据。 | deep / 占用跳过 |
-| 266 | `hidden_installer_backups` | clear_dir | %SYSTEMDRIVE%/$Windows.~BT | Windows 大版本升级残留(Windows.~BT) | $Windows.~BT / $Windows.~WS 升级残留；需管理员，删除后无法用系统回退，建议先确认。 | 占用跳过 |
-| 267 | `hidden_installer_backups` | clear_dir | %SYSTEMDRIVE%/$Windows.~WS | Windows 更新服务残留(Windows.~WS) | $Windows.~BT / $Windows.~WS 升级残留；需管理员，删除后无法用系统回退，建议先确认。 | 占用跳过 |
-| 268 | `recycle_and_diagnostics` | clear_dir | %PROGRAMDATA%/Microsoft/Diagnosis/ETLLogs | Windows 诊断跟踪日志(ETL) | ETL 诊断跟踪日志、WinSAT 性能评估缓存；需管理员，不碰回收站里的用户文件。 | 占用跳过 |
-| 269 | `recycle_and_diagnostics` | glob_files | %WINDIR%/System32/winevt/Logs :: *.etl | 事件追踪日志(ETL文件) | ETL 诊断跟踪日志、WinSAT 性能评估缓存；需管理员，不碰回收站里的用户文件。 | 占用跳过 |
-| 270 | `recycle_and_diagnostics` | clear_dir | %WINDIR%/Performance/WinSAT | WinSAT 性能评估缓存 | ETL 诊断跟踪日志、WinSAT 性能评估缓存；需管理员，不碰回收站里的用户文件。 | 占用跳过 |
-| 271 | `cloud_app_hidden` | clear_dir | %LOCALAPPDATA%/OneDrive/cache | OneDrive 本地缓存 | OneDrive 本地缓存、Windows Store 应用状态、UWP AC/Temp/INetCache。FileCoAuth 需重新登录，已移至 cloud_reauth。 | 占用跳过 |
-| 272 | `cloud_app_hidden` | clear_dir | %LOCALAPPDATA%/Microsoft/Windows/AppRepository/State | Windows Store 应用状态缓存 | OneDrive 本地缓存、Windows Store 应用状态、UWP AC/Temp/INetCache。FileCoAuth 需重新登录，已移至 cloud_reauth。 | deep / 占用跳过 |
-| 273 | `cloud_app_hidden` | glob_dirs | %LOCALAPPDATA%/Packages :: */AC/Temp | UWP应用临时文件(AC/Temp) | OneDrive 本地缓存、Windows Store 应用状态、UWP AC/Temp/INetCache。FileCoAuth 需重新登录，已移至 cloud_reauth。 | deep / 占用跳过 |
-| 274 | `cloud_app_hidden` | glob_dirs | %LOCALAPPDATA%/Packages :: */AC/INetCache | UWP应用网页缓存(AC/INetCache) | OneDrive 本地缓存、Windows Store 应用状态、UWP AC/Temp/INetCache。FileCoAuth 需重新登录，已移至 cloud_reauth。 | deep / 占用跳过 |
-| 275 | `cloud_reauth` | clear_dir | %LOCALAPPDATA%/OneDrive/FileCoAuth | OneDrive 文件授权缓存（清空后需重新登录 OneDrive） | 清空后 OneDrive 需要重新登录，不能当作无感缓存。 | 占用跳过 |
-| 276 | `java_rdp_legacy` | clear_dir | %APPDATA%/Sun/Java/Deployment/cache | Java 运行时缓存 | Java 部署缓存、远程桌面位图缓存；可重建，不碰 Java 项目与 RDP 凭据。 | 占用跳过 |
-| 277 | `java_rdp_legacy` | clear_dir | %LOCALAPPDATA%/Microsoft/Terminal Server Client/Cache | 远程桌面位图缓存(RDP) | Java 部署缓存、远程桌面位图缓存；可重建，不碰 Java 项目与 RDP 凭据。 | 占用跳过 |
-| 278 | `rdp_legacy_cache` | clear_dir | %USERPROFILE%/Documents/Remote Desktop/Cache | 远程桌面旧版缓存(剪贴板/位图) | 文档目录下 Remote Desktop\Cache 的剪贴板/位图缓存；可重建，但位于用户文档内，all_excluded，需显式选择。 | 占用跳过 |
-| 279 | `crash_telemetry` | clear_dir | %LOCALAPPDATA%/Microsoft/Windows/WER/ReportArchive | WER 错误报告归档 | 用户级 WER 错误报告、队列与临时转储；只影响错误报告，不影响用户文件。 | 占用跳过 |
-| 280 | `crash_telemetry` | clear_dir | %LOCALAPPDATA%/Microsoft/Windows/WER/ReportQueue | WER 错误报告队列 | 用户级 WER 错误报告、队列与临时转储；只影响错误报告，不影响用户文件。 | 占用跳过 |
-| 281 | `crash_telemetry` | glob_files | %TEMP% :: WER*.tmp | WER 临时转储片段 | 用户级 WER 错误报告、队列与临时转储；只影响错误报告，不影响用户文件。 | 占用跳过 |
-| 282 | `extreme_stealth` | glob_files | %WINDIR%/Logs/CBS :: CbsPersist*.log | CBS组件服务历史日志(可超大) | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
-| 283 | `extreme_stealth` | clear_dir | %PROGRAMDATA%/Microsoft/Windows/AppRepository/Logs | AppRepository 商店仓库日志 | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
-| 284 | `extreme_stealth` | glob_dirs | %PROGRAMFILES(X86)%/Steam/steamapps :: downloading | Steam下载中断残留(downloading) | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
-| 285 | `extreme_stealth` | glob_dirs | D:/Steam/steamapps :: downloading | D盘Steam下载中断残留 | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
-| 286 | `extreme_stealth` | glob_dirs | E:/Steam/steamapps :: downloading | E盘Steam下载中断残留 | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
-| 287 | `extreme_stealth` | clear_dir | %APPDATA%/Netease/CloudMusic/Cache | 网易云音乐缓存(Cache) | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
-| 288 | `extreme_stealth` | clear_dir | %APPDATA%/Netease/CloudMusic/PlayCache | 网易云音乐播放缓存 | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
-| 289 | `extreme_stealth` | clear_dir | %APPDATA%/QQMusic/Cache | QQ音乐缓存 | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
-| 290 | `extreme_stealth` | clear_dir | %LOCALAPPDATA%/Tencent/QQ/Temp | QQ临时文件(Temp) | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
-| 291 | `extreme_stealth` | clear_dir | %APPDATA%/Tencent/WeChat/Logs | 微信日志(Logs) | 与 wechat_cache 重叠；扫描时会去重，保留是为了兼容旧分类选择。 | deep / 占用跳过 / 重叠:wechat_cache 的微信 3.x 日志规则 |
-| 292 | `extreme_stealth` | clear_dir | %APPDATA%/Youku/Client/cache | 优酷客户端缓存 | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
-| 293 | `extreme_stealth` | clear_dir | %APPDATA%/PPStream/cache | PPTV/PPStream缓存 | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
-| 294 | `extreme_stealth` | glob_dirs | %LOCALAPPDATA%/EpicGamesLauncher/Generated :: */Cache | Epic生成缓存(Generated/Cache) | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
-| 295 | `broken_shortcuts` | broken_shortcuts | %APPDATA%/Microsoft/Windows/Start Menu/Programs / %PROGRAMDATA%/Microsoft/Windows/Start Menu/Programs :: *.lnk | 开始菜单失效快捷方式 | 开始菜单/桌面/快速启动中目标已不存在的 .lnk；离线盘/移动盘/网络共享/URL/系统命名空间不动，Startup 默认排除。 | — |
-| 296 | `broken_shortcuts` | broken_shortcuts | %USERPROFILE%/Desktop / %PUBLIC%/Desktop :: *.lnk | 桌面失效快捷方式 | 开始菜单/桌面/快速启动中目标已不存在的 .lnk；离线盘/移动盘/网络共享/URL/系统命名空间不动，Startup 默认排除。 | — |
-| 297 | `broken_shortcuts` | broken_shortcuts | %APPDATA%/Microsoft/Internet Explorer/Quick Launch :: *.lnk | 快速启动栏失效快捷方式 | 开始菜单/桌面/快速启动中目标已不存在的 .lnk；离线盘/移动盘/网络共享/URL/系统命名空间不动，Startup 默认排除。 | — |
-| 298 | `usage_traces` | clear_dir | %APPDATA%/Microsoft/Windows/Recent / %LOCALAPPDATA%/Microsoft/Windows/Recent | 最近打开的文档 | 最近文档、跳转列表、PowerShell PSReadLine 历史；清空后系统重建，但属于使用痕迹，all_excluded，需显式选择。 | 占用跳过 |
-| 299 | `usage_traces` | clear_dir | %APPDATA%/Microsoft/Windows/Recent/AutomaticDestinations / %APPDATA%/Microsoft/Windows/Recent/CustomDestinations | 跳转列表缓存 | 最近文档、跳转列表、PowerShell PSReadLine 历史；清空后系统重建，但属于使用痕迹，all_excluded，需显式选择。 | 占用跳过 |
-| 300 | `usage_traces` | clear_dir | %APPDATA%/Microsoft/Windows/PowerShell/PSReadLine | PowerShell 命令历史 | 最近文档、跳转列表、PowerShell PSReadLine 历史；清空后系统重建，但属于使用痕迹，all_excluded，需显式选择。 | 占用跳过 |
+| 183 | `system_logs` | clear_dir | %WINDIR%/Logs/DISM | DISM 部署日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 184 | `system_logs` | clear_dir | %WINDIR%/Logs/CBS | CBS 组件服务日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 185 | `system_logs` | clear_dir | %WINDIR%/Logs/waasmedic | Windows 更新修复日志(waasmedic) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 186 | `system_logs` | clear_dir | %WINDIR%/Logs/MoSetup | 模块安装日志(MoSetup) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 187 | `system_logs` | clear_dir | %WINDIR%/Logs/SIH | 系统完整性诊断日志(SIH) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 188 | `system_logs` | clear_dir | %WINDIR%/Logs/WindowsUpdate | Windows 更新诊断日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 189 | `system_logs` | clear_dir | %WINDIR%/Logs/NetSetup | 网络安装日志(NetSetup) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 190 | `system_logs` | glob_files | %WINDIR%/Logs :: *.log | Windows 根目录日志文件 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 191 | `system_logs` | glob_files | %WINDIR%/Logs :: *.etl | Windows 根目录跟踪日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 192 | `system_logs` | glob_dirs | %WINDIR%/System32/LogFiles :: * | 系统 LogFiles 诊断日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 193 | `system_logs` | glob_files | %WINDIR%/INF :: setupapi.*.log | 驱动安装日志(setupapi) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 194 | `system_logs` | glob_files | %WINDIR%/INF :: setupact.log | 驱动安装日志(setupact) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 195 | `system_logs` | glob_files | %WINDIR%/INF :: setuperr.log | 驱动安装错误日志(setuperr) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 196 | `system_logs` | glob_files | %WINDIR% :: WindowsUpdate.log | Windows 更新日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 197 | `system_logs` | glob_files | %WINDIR% :: DtcInstall.log | DTC 安装日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 198 | `system_logs` | glob_files | %WINDIR% :: PFRO.log | 待处理文件重命名操作日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 199 | `system_logs` | clear_dir | %PROGRAMDATA%/USOShared/Logs | 更新编排服务日志(USOShared) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 200 | `system_logs` | clear_dir | %PROGRAMDATA%/USOPrivate/UpdateStore | 更新状态存储(USOPrivate)（清空后 Windows 更新历史/编排状态重置） | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | deep / 占用跳过 |
+| 201 | `system_logs` | clear_dir | %PROGRAMDATA%/Microsoft/Windows/DeliveryOptimization/Cache | 传递优化(P2P)缓存 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 202 | `system_logs` | glob_dirs | %PROGRAMDATA%/Microsoft/Windows/DeliveryOptimization :: Cache | 传递优化缓存(兼容路径) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 203 | `system_logs` | glob_files | %PROGRAMDATA%/Microsoft/Windows/DeliveryOptimization/Logs :: *.etl | 传递优化跟踪日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 204 | `system_logs` | clear_dir | %WINDIR%/Panther | 安装程序日志(Panther) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 205 | `system_logs` | glob_files | %WINDIR%/Panther :: *.log | 安装程序日志文件 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 206 | `system_logs` | clear_dir | %WINDIR%/debug | Windows 调试输出目录 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 207 | `system_logs` | clear_dir | %LOCALAPPDATA%/Microsoft/Windows/SettingSync | 设置同步缓存(SettingSync) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | deep / 占用跳过 |
+| 208 | `system_logs` | clear_dir | %SYSTEMDRIVE%/inetpub/logs/LogFiles | IIS 站点日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 209 | `system_logs` | clear_dir | %USERPROFILE%/Documents/IISExpress/Logs | IIS Express 日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 210 | `system_logs` | glob_dirs | %WINDIR%/Microsoft.NET/Framework64 :: **/Temporary ASP.NET Files | ASP.NET 临时编译文件(64位) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 211 | `system_logs` | glob_dirs | %WINDIR%/Microsoft.NET/Framework :: **/Temporary ASP.NET Files | ASP.NET 临时编译文件(32位) | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 212 | `system_logs` | clear_dir | %WINDIR%/Logs/WindowsBackup | Windows 备份日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 213 | `system_logs` | clear_dir | %WINDIR%/Logs/MeasuredBoot | 安全启动度量日志 | Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态、IIS/ASP.NET、WindowsBackup/MeasuredBoot 日志。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归… | 占用跳过 |
+| 214 | `windows_old` | delete_dir | %SYSTEMDRIVE%/Windows.old | Windows.old 残留（不可恢复，建议优先用 设置→系统→存储） | C:\Windows.old 功能更新残留；删除不可恢复，且会影响“回退到上一版本”。risky、需管理员，优先建议用系统设置中的存储清理。 | — |
+| 215 | `dev_purge` | find_dirs | <CWD> :: names=node_modules,dist,build,target,.next,.nuxt,.output,coverage | 散落构建产物 | 当前目录下 node_modules/dist/build/target/.next/.nuxt/.output/coverage；删除后需重新安装或构建，risky。 | — |
+| 216 | `browser_privacy` | glob_files | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Cookies | Edge Cookie | Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。 | 占用跳过 |
+| 217 | `browser_privacy` | glob_files | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Network/Cookies | Edge Cookie(新版路径) | Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。 | 占用跳过 |
+| 218 | `browser_privacy` | glob_files | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */History | Edge 浏览历史 | Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。 | 占用跳过 |
+| 219 | `browser_privacy` | glob_files | %LOCALAPPDATA%/Google/Chrome/User Data :: */Cookies | Chrome Cookie | Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。 | 占用跳过 |
+| 220 | `browser_privacy` | glob_files | %LOCALAPPDATA%/Google/Chrome/User Data :: */Network/Cookies | Chrome Cookie(新版路径) | Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。 | 占用跳过 |
+| 221 | `browser_privacy` | glob_files | %LOCALAPPDATA%/Google/Chrome/User Data :: */History | Chrome 浏览历史 | Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。 | 占用跳过 |
+| 222 | `browser_privacy` | glob_files | %APPDATA%/Mozilla/Firefox/Profiles :: */cookies.sqlite | Firefox Cookie | Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。 | 占用跳过 |
+| 223 | `browser_privacy` | glob_files | %APPDATA%/Mozilla/Firefox/Profiles :: */places.sqlite | Firefox 浏览历史 | Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。 | 占用跳过 |
+| 224 | `browser_privacy` | glob_files | %APPDATA%/Mozilla/Firefox/Profiles :: */favicons.sqlite | Firefox 历史图标 | Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。 | 占用跳过 |
+| 225 | `browser_data` | glob_dirs | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Local Storage | Edge DOM/本地存储 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 226 | `browser_data` | glob_dirs | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Session Storage | Edge 会话存储 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 227 | `browser_data` | glob_dirs | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Sessions | Edge 会话 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 228 | `browser_data` | clear_dir | %LOCALAPPDATA%/Microsoft/Edge/User Data/Sync Data | Edge 同步数据（清空后需重新登录并全量重新同步） | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | deep / 占用跳过 |
+| 229 | `browser_data` | glob_files | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Web Data | Edge 表单记录/搜索引擎 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 230 | `browser_data` | glob_files | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Login Data | Edge 登录密码 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 231 | `browser_data` | glob_files | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Login Data For Account | Edge 账户登录数据 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 232 | `browser_data` | glob_files | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Preferences | Edge 站点偏好/默认搜索引擎 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 233 | `browser_data` | glob_files | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Current Session | Edge 当前会话 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 234 | `browser_data` | glob_files | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Current Tabs | Edge 当前标签页 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 235 | `browser_data` | glob_dirs | %LOCALAPPDATA%/Google/Chrome/User Data :: */Local Storage | Chrome DOM/本地存储 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 236 | `browser_data` | glob_dirs | %LOCALAPPDATA%/Google/Chrome/User Data :: */Session Storage | Chrome 会话存储 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 237 | `browser_data` | glob_dirs | %LOCALAPPDATA%/Google/Chrome/User Data :: */Sessions | Chrome 会话 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 238 | `browser_data` | clear_dir | %LOCALAPPDATA%/Google/Chrome/User Data/Sync Data | Chrome 同步数据（清空后需重新登录并全量重新同步） | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | deep / 占用跳过 |
+| 239 | `browser_data` | glob_files | %LOCALAPPDATA%/Google/Chrome/User Data :: */Web Data | Chrome 表单记录/搜索引擎 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 240 | `browser_data` | glob_files | %LOCALAPPDATA%/Google/Chrome/User Data :: */Login Data | Chrome 登录密码 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 241 | `browser_data` | glob_files | %LOCALAPPDATA%/Google/Chrome/User Data :: */Login Data For Account | Chrome 账户登录数据 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 242 | `browser_data` | glob_files | %LOCALAPPDATA%/Google/Chrome/User Data :: */Preferences | Chrome 站点偏好/默认搜索引擎 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 243 | `browser_data` | glob_files | %LOCALAPPDATA%/Google/Chrome/User Data :: */Current Session | Chrome 当前会话 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 244 | `browser_data` | glob_files | %LOCALAPPDATA%/Google/Chrome/User Data :: */Current Tabs | Chrome 当前标签页 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 245 | `browser_data` | glob_files | %APPDATA%/Mozilla/Firefox/Profiles :: */formhistory.sqlite | Firefox 表单历史 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 246 | `browser_data` | glob_files | %APPDATA%/Mozilla/Firefox/Profiles :: */logins.json | Firefox 登录密码 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 247 | `browser_data` | glob_files | %APPDATA%/Mozilla/Firefox/Profiles :: */content-prefs.sqlite | Firefox 站点偏好 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 248 | `browser_data` | glob_files | %APPDATA%/Mozilla/Firefox/Profiles :: */permissions.sqlite | Firefox 站点权限 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 249 | `browser_data` | glob_files | %APPDATA%/Mozilla/Firefox/Profiles :: */search.json.mozlz4 | Firefox 搜索引擎 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 250 | `browser_data` | glob_dirs | %APPDATA%/Mozilla/Firefox/Profiles :: */sessionstore-backups | Firefox 会话备份 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 251 | `browser_data` | glob_files | %APPDATA%/Mozilla/Firefox/Profiles :: */sessionstore.jsonlz4 | Firefox 会话 | 浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。 | 占用跳过 |
+| 252 | `database_compact` | compact_db | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */History | Edge 历史库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
+| 253 | `database_compact` | compact_db | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Web Data | Edge 表单库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
+| 254 | `database_compact` | compact_db | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Login Data | Edge 登录库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
+| 255 | `database_compact` | compact_db | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Cookies | Edge Cookie 库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
+| 256 | `database_compact` | compact_db | %LOCALAPPDATA%/Microsoft/Edge/User Data :: */Network/Cookies | Edge Cookie 库压缩(新版) | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
+| 257 | `database_compact` | compact_db | %LOCALAPPDATA%/Google/Chrome/User Data :: */History | Chrome 历史库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
+| 258 | `database_compact` | compact_db | %LOCALAPPDATA%/Google/Chrome/User Data :: */Web Data | Chrome 表单库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
+| 259 | `database_compact` | compact_db | %LOCALAPPDATA%/Google/Chrome/User Data :: */Login Data | Chrome 登录库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
+| 260 | `database_compact` | compact_db | %LOCALAPPDATA%/Google/Chrome/User Data :: */Cookies | Chrome Cookie 库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
+| 261 | `database_compact` | compact_db | %LOCALAPPDATA%/Google/Chrome/User Data :: */Network/Cookies | Chrome Cookie 库压缩(新版) | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
+| 262 | `database_compact` | compact_db | %APPDATA%/Mozilla/Firefox/Profiles :: */places.sqlite | Firefox 历史库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
+| 263 | `database_compact` | compact_db | %APPDATA%/Mozilla/Firefox/Profiles :: */formhistory.sqlite | Firefox 表单库压缩 | 对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。 | — |
+| 264 | `webview2_caches` | glob_dirs | %LOCALAPPDATA%/Packages :: */LocalState/EBWebView/GrShaderCache | WebView2 图形缓存 | UWP/系统应用内嵌 WebView2 的图形、着色器、组件与崩溃转储缓存；可重建，不碰应用数据。 | 占用跳过 |
+| 265 | `webview2_caches` | glob_dirs | %LOCALAPPDATA%/Packages :: */LocalState/EBWebView/GPUPersistentCache | WebView2 GPU 持久缓存 | UWP/系统应用内嵌 WebView2 的图形、着色器、组件与崩溃转储缓存；可重建，不碰应用数据。 | 占用跳过 |
+| 266 | `webview2_caches` | glob_dirs | %LOCALAPPDATA%/Packages :: */LocalState/EBWebView/ShaderCache | WebView2 着色器缓存 | UWP/系统应用内嵌 WebView2 的图形、着色器、组件与崩溃转储缓存；可重建，不碰应用数据。 | 占用跳过 |
+| 267 | `webview2_caches` | glob_dirs | %LOCALAPPDATA%/Packages :: */LocalState/EBWebView/GraphiteDawnCache | WebView2 Dawn 缓存 | UWP/系统应用内嵌 WebView2 的图形、着色器、组件与崩溃转储缓存；可重建，不碰应用数据。 | 占用跳过 |
+| 268 | `webview2_caches` | glob_dirs | %LOCALAPPDATA%/Packages :: */LocalState/EBWebView/component_crx_cache | WebView2 组件缓存 | UWP/系统应用内嵌 WebView2 的图形、着色器、组件与崩溃转储缓存；可重建，不碰应用数据。 | 占用跳过 |
+| 269 | `webview2_caches` | glob_dirs | %LOCALAPPDATA%/Packages :: */LocalState/EBWebView/extensions_crx_cache | WebView2 扩展缓存 | UWP/系统应用内嵌 WebView2 的图形、着色器、组件与崩溃转储缓存；可重建，不碰应用数据。 | 占用跳过 |
+| 270 | `webview2_caches` | clear_dir | %LOCALAPPDATA%/Packages/Microsoft.WindowsStore_8wekyb3d8bbwe/LocalCache | Windows 商店缓存 | UWP/系统应用内嵌 WebView2 的图形、着色器、组件与崩溃转储缓存；可重建，不碰应用数据。 | deep / 占用跳过 |
+| 271 | `webview2_caches` | glob_dirs | %LOCALAPPDATA%/Packages :: */LocalState/EBWebView/Crashpad | WebView2 崩溃转储 | UWP/系统应用内嵌 WebView2 的图形、着色器、组件与崩溃转储缓存；可重建，不碰应用数据。 | deep / 占用跳过 |
+| 272 | `hidden_installer_backups` | clear_dir | %SYSTEMDRIVE%/$Windows.~BT | Windows 大版本升级残留(Windows.~BT) | $Windows.~BT / $Windows.~WS 升级残留；需管理员，删除后无法用系统回退，建议先确认。 | 占用跳过 |
+| 273 | `hidden_installer_backups` | clear_dir | %SYSTEMDRIVE%/$Windows.~WS | Windows 更新服务残留(Windows.~WS) | $Windows.~BT / $Windows.~WS 升级残留；需管理员，删除后无法用系统回退，建议先确认。 | 占用跳过 |
+| 274 | `recycle_and_diagnostics` | clear_dir | %PROGRAMDATA%/Microsoft/Diagnosis/ETLLogs | Windows 诊断跟踪日志(ETL) | ETL 诊断跟踪日志、WinSAT 性能评估缓存；需管理员，不碰回收站里的用户文件。 | 占用跳过 |
+| 275 | `recycle_and_diagnostics` | glob_files | %WINDIR%/System32/winevt/Logs :: *.etl | 事件追踪日志(ETL文件) | ETL 诊断跟踪日志、WinSAT 性能评估缓存；需管理员，不碰回收站里的用户文件。 | 占用跳过 |
+| 276 | `recycle_and_diagnostics` | clear_dir | %WINDIR%/Performance/WinSAT | WinSAT 性能评估缓存 | ETL 诊断跟踪日志、WinSAT 性能评估缓存；需管理员，不碰回收站里的用户文件。 | 占用跳过 |
+| 277 | `cloud_app_hidden` | clear_dir | %LOCALAPPDATA%/OneDrive/cache | OneDrive 本地缓存 | OneDrive 本地缓存、Windows Store 应用状态、UWP AC/Temp/INetCache。FileCoAuth 需重新登录，已移至 cloud_reauth。 | 占用跳过 |
+| 278 | `cloud_app_hidden` | clear_dir | %LOCALAPPDATA%/Microsoft/Windows/AppRepository/State | Windows Store 应用状态缓存 | OneDrive 本地缓存、Windows Store 应用状态、UWP AC/Temp/INetCache。FileCoAuth 需重新登录，已移至 cloud_reauth。 | deep / 占用跳过 |
+| 279 | `cloud_app_hidden` | glob_dirs | %LOCALAPPDATA%/Packages :: */AC/Temp | UWP应用临时文件(AC/Temp) | OneDrive 本地缓存、Windows Store 应用状态、UWP AC/Temp/INetCache。FileCoAuth 需重新登录，已移至 cloud_reauth。 | deep / 占用跳过 |
+| 280 | `cloud_app_hidden` | glob_dirs | %LOCALAPPDATA%/Packages :: */AC/INetCache | UWP应用网页缓存(AC/INetCache) | OneDrive 本地缓存、Windows Store 应用状态、UWP AC/Temp/INetCache。FileCoAuth 需重新登录，已移至 cloud_reauth。 | deep / 占用跳过 |
+| 281 | `cloud_reauth` | clear_dir | %LOCALAPPDATA%/OneDrive/FileCoAuth | OneDrive 文件授权缓存（清空后需重新登录 OneDrive） | 清空后 OneDrive 需要重新登录，不能当作无感缓存。 | 占用跳过 |
+| 282 | `java_rdp_legacy` | clear_dir | %APPDATA%/Sun/Java/Deployment/cache | Java 运行时缓存 | Java 部署缓存、远程桌面位图缓存；可重建，不碰 Java 项目与 RDP 凭据。 | 占用跳过 |
+| 283 | `java_rdp_legacy` | clear_dir | %LOCALAPPDATA%/Microsoft/Terminal Server Client/Cache | 远程桌面位图缓存(RDP) | Java 部署缓存、远程桌面位图缓存；可重建，不碰 Java 项目与 RDP 凭据。 | 占用跳过 |
+| 284 | `rdp_legacy_cache` | clear_dir | %USERPROFILE%/Documents/Remote Desktop/Cache | 远程桌面旧版缓存(剪贴板/位图) | 文档目录下 Remote Desktop\Cache 的剪贴板/位图缓存；可重建，但位于用户文档内，all_excluded，需显式选择。 | 占用跳过 |
+| 285 | `crash_telemetry` | clear_dir | %LOCALAPPDATA%/Microsoft/Windows/WER/ReportArchive | WER 错误报告归档 | 用户级 WER 错误报告、队列与临时转储；只影响错误报告，不影响用户文件。 | 占用跳过 |
+| 286 | `crash_telemetry` | clear_dir | %LOCALAPPDATA%/Microsoft/Windows/WER/ReportQueue | WER 错误报告队列 | 用户级 WER 错误报告、队列与临时转储；只影响错误报告，不影响用户文件。 | 占用跳过 |
+| 287 | `crash_telemetry` | glob_files | %TEMP% :: WER*.tmp | WER 临时转储片段 | 用户级 WER 错误报告、队列与临时转储；只影响错误报告，不影响用户文件。 | 占用跳过 |
+| 288 | `extreme_stealth` | glob_files | %WINDIR%/Logs/CBS :: CbsPersist*.log | CBS组件服务历史日志(可超大) | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
+| 289 | `extreme_stealth` | clear_dir | %PROGRAMDATA%/Microsoft/Windows/AppRepository/Logs | AppRepository 商店仓库日志 | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
+| 290 | `extreme_stealth` | glob_dirs | %PROGRAMFILES(X86)%/Steam/steamapps :: downloading | Steam下载中断残留(downloading) | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
+| 291 | `extreme_stealth` | glob_dirs | D:/Steam/steamapps :: downloading | D盘Steam下载中断残留 | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
+| 292 | `extreme_stealth` | glob_dirs | E:/Steam/steamapps :: downloading | E盘Steam下载中断残留 | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
+| 293 | `extreme_stealth` | clear_dir | %APPDATA%/Netease/CloudMusic/Cache | 网易云音乐缓存(Cache) | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
+| 294 | `extreme_stealth` | clear_dir | %APPDATA%/Netease/CloudMusic/PlayCache | 网易云音乐播放缓存 | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
+| 295 | `extreme_stealth` | clear_dir | %APPDATA%/QQMusic/Cache | QQ音乐缓存 | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
+| 296 | `extreme_stealth` | clear_dir | %LOCALAPPDATA%/Tencent/QQ/Temp | QQ临时文件(Temp) | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
+| 297 | `extreme_stealth` | clear_dir | %APPDATA%/Tencent/WeChat/Logs | 微信日志(Logs) | 与 wechat_cache 重叠；扫描时会去重，保留是为了兼容旧分类选择。 | deep / 占用跳过 / 重叠:wechat_cache 的微信 3.x 日志规则 |
+| 298 | `extreme_stealth` | clear_dir | %APPDATA%/Youku/Client/cache | 优酷客户端缓存 | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
+| 299 | `extreme_stealth` | clear_dir | %APPDATA%/PPStream/cache | PPTV/PPStream缓存 | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
+| 300 | `extreme_stealth` | glob_dirs | %LOCALAPPDATA%/EpicGamesLauncher/Generated :: */Cache | Epic生成缓存(Generated/Cache) | CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。 | 占用跳过 |
+| 301 | `broken_shortcuts` | broken_shortcuts | %APPDATA%/Microsoft/Windows/Start Menu/Programs / %PROGRAMDATA%/Microsoft/Windows/Start Menu/Programs :: *.lnk | 开始菜单失效快捷方式 | 开始菜单/桌面/快速启动中目标已不存在的 .lnk；离线盘/移动盘/网络共享/URL/系统命名空间不动，Startup 默认排除。 | — |
+| 302 | `broken_shortcuts` | broken_shortcuts | %USERPROFILE%/Desktop / %PUBLIC%/Desktop :: *.lnk | 桌面失效快捷方式 | 开始菜单/桌面/快速启动中目标已不存在的 .lnk；离线盘/移动盘/网络共享/URL/系统命名空间不动，Startup 默认排除。 | — |
+| 303 | `broken_shortcuts` | broken_shortcuts | %APPDATA%/Microsoft/Internet Explorer/Quick Launch :: *.lnk | 快速启动栏失效快捷方式 | 开始菜单/桌面/快速启动中目标已不存在的 .lnk；离线盘/移动盘/网络共享/URL/系统命名空间不动，Startup 默认排除。 | — |
+| 304 | `usage_traces` | clear_dir | %APPDATA%/Microsoft/Windows/Recent / %LOCALAPPDATA%/Microsoft/Windows/Recent | 最近打开的文档 | 最近文档、跳转列表、PowerShell PSReadLine 历史；清空后系统重建，但属于使用痕迹，all_excluded，需显式选择。 | 占用跳过 |
+| 305 | `usage_traces` | clear_dir | %APPDATA%/Microsoft/Windows/Recent/AutomaticDestinations / %APPDATA%/Microsoft/Windows/Recent/CustomDestinations | 跳转列表缓存 | 最近文档、跳转列表、PowerShell PSReadLine 历史；清空后系统重建，但属于使用痕迹，all_excluded，需显式选择。 | 占用跳过 |
+| 306 | `usage_traces` | clear_dir | %APPDATA%/Microsoft/Windows/PowerShell/PSReadLine | PowerShell 命令历史 | 最近文档、跳转列表、PowerShell PSReadLine 历史；清空后系统重建，但属于使用痕迹，all_excluded，需显式选择。 | 占用跳过 |
+| 307 | `virtualization_caches` | glob_dirs | %TEMP% :: VMware-* | VMware 临时日志目录 | VMware、Docker Desktop、VirtualBox、WSL 的日志与可重建缓存。只清日志/构建缓存，绝不碰 .vmdk/.vmx、快照、Docker 镜像/容器/卷、WSL 的 vhdx；新路径置信度 low，待 Windows 实机复核。 | 占用跳过 |
+| 308 | `virtualization_caches` | glob_files | %TEMP% :: vmware-*.log | VMware 临时日志文件 | VMware、Docker Desktop、VirtualBox、WSL 的日志与可重建缓存。只清日志/构建缓存，绝不碰 .vmdk/.vmx、快照、Docker 镜像/容器/卷、WSL 的 vhdx；新路径置信度 low，待 Windows 实机复核。 | 占用跳过 |
+| 309 | `virtualization_caches` | clear_dir | %PROGRAMDATA%/VMware/logs | VMware 支持日志 | VMware、Docker Desktop、VirtualBox、WSL 的日志与可重建缓存。只清日志/构建缓存，绝不碰 .vmdk/.vmx、快照、Docker 镜像/容器/卷、WSL 的 vhdx；新路径置信度 low，待 Windows 实机复核。 | 占用跳过 |
+| 310 | `virtualization_caches` | clear_dir | %PROGRAMDATA%/VMware/VMware Workstation/logs | VMware Workstation 日志 | VMware、Docker Desktop、VirtualBox、WSL 的日志与可重建缓存。只清日志/构建缓存，绝不碰 .vmdk/.vmx、快照、Docker 镜像/容器/卷、WSL 的 vhdx；新路径置信度 low，待 Windows 实机复核。 | 占用跳过 |
+| 311 | `virtualization_caches` | clear_dir | %LOCALAPPDATA%/Docker/log | Docker Desktop 日志 | VMware、Docker Desktop、VirtualBox、WSL 的日志与可重建缓存。只清日志/构建缓存，绝不碰 .vmdk/.vmx、快照、Docker 镜像/容器/卷、WSL 的 vhdx；新路径置信度 low，待 Windows 实机复核。 | 占用跳过 |
+| 312 | `virtualization_caches` | clear_dir | %USERPROFILE%/.docker/buildx | Docker buildx 缓存 | VMware、Docker Desktop、VirtualBox、WSL 的日志与可重建缓存。只清日志/构建缓存，绝不碰 .vmdk/.vmx、快照、Docker 镜像/容器/卷、WSL 的 vhdx；新路径置信度 low，待 Windows 实机复核。 | 占用跳过 |
+| 313 | `virtualization_caches` | clear_dir | %LOCALAPPDATA%/Docker/installer | Docker Desktop 安装日志 | VMware、Docker Desktop、VirtualBox、WSL 的日志与可重建缓存。只清日志/构建缓存，绝不碰 .vmdk/.vmx、快照、Docker 镜像/容器/卷、WSL 的 vhdx；新路径置信度 low，待 Windows 实机复核。 | 占用跳过 |
+| 314 | `virtualization_caches` | clear_dir | %PROGRAMDATA%/Docker/logs | Docker 服务日志 | VMware、Docker Desktop、VirtualBox、WSL 的日志与可重建缓存。只清日志/构建缓存，绝不碰 .vmdk/.vmx、快照、Docker 镜像/容器/卷、WSL 的 vhdx；新路径置信度 low，待 Windows 实机复核。 | 占用跳过 |
+| 315 | `virtualization_caches` | glob_files | %USERPROFILE%/.VirtualBox :: VBoxSVC.log* | VirtualBox 服务日志 | VMware、Docker Desktop、VirtualBox、WSL 的日志与可重建缓存。只清日志/构建缓存，绝不碰 .vmdk/.vmx、快照、Docker 镜像/容器/卷、WSL 的 vhdx；新路径置信度 low，待 Windows 实机复核。 | 占用跳过 |
+| 316 | `virtualization_caches` | glob_files | %TEMP% :: VBox*.log | VirtualBox 临时日志 | VMware、Docker Desktop、VirtualBox、WSL 的日志与可重建缓存。只清日志/构建缓存，绝不碰 .vmdk/.vmx、快照、Docker 镜像/容器/卷、WSL 的 vhdx；新路径置信度 low，待 Windows 实机复核。 | 占用跳过 |
+| 317 | `virtualization_caches` | glob_dirs | %LOCALAPPDATA%/Temp :: wsl-* | WSL 临时目录 | VMware、Docker Desktop、VirtualBox、WSL 的日志与可重建缓存。只清日志/构建缓存，绝不碰 .vmdk/.vmx、快照、Docker 镜像/容器/卷、WSL 的 vhdx；新路径置信度 low，待 Windows 实机复核。 | 占用跳过 |
+| 318 | `virtualization_caches` | glob_files | %LOCALAPPDATA%/Temp :: wsl*.log | WSL 临时日志 | VMware、Docker Desktop、VirtualBox、WSL 的日志与可重建缓存。只清日志/构建缓存，绝不碰 .vmdk/.vmx、快照、Docker 镜像/容器/卷、WSL 的 vhdx；新路径置信度 low，待 Windows 实机复核。 | 占用跳过 |
+| 319 | `remote_desktop_caches` | clear_dir | %PROGRAMFILES%/ToDesk/Logs | ToDesk 日志(64位) | ToDesk、向日葵、AnyDesk、TeamViewer 的日志与 trace 文件。只清日志，不碰配置、设备 ID、登录凭据、连接记录数据库；默认不随 --all 选中。 | 占用跳过 |
+| 320 | `remote_desktop_caches` | clear_dir | %PROGRAMFILES(X86)%/ToDesk/Logs | ToDesk 日志(32位) | ToDesk、向日葵、AnyDesk、TeamViewer 的日志与 trace 文件。只清日志，不碰配置、设备 ID、登录凭据、连接记录数据库；默认不随 --all 选中。 | 占用跳过 |
+| 321 | `remote_desktop_caches` | clear_dir | %LOCALAPPDATA%/ToDesk/Logs | ToDesk 用户日志 | ToDesk、向日葵、AnyDesk、TeamViewer 的日志与 trace 文件。只清日志，不碰配置、设备 ID、登录凭据、连接记录数据库；默认不随 --all 选中。 | 占用跳过 |
+| 322 | `remote_desktop_caches` | clear_dir | %APPDATA%/ToDesk/Logs | ToDesk Roaming 日志 | ToDesk、向日葵、AnyDesk、TeamViewer 的日志与 trace 文件。只清日志，不碰配置、设备 ID、登录凭据、连接记录数据库；默认不随 --all 选中。 | 占用跳过 |
+| 323 | `remote_desktop_caches` | clear_dir | %PROGRAMDATA%/ToDesk/Logs | ToDesk 服务日志 | ToDesk、向日葵、AnyDesk、TeamViewer 的日志与 trace 文件。只清日志，不碰配置、设备 ID、登录凭据、连接记录数据库；默认不随 --all 选中。 | 占用跳过 |
+| 324 | `remote_desktop_caches` | clear_dir | %PROGRAMFILES%/Oray/SunLogin/SunloginClient/logs | 向日葵客户端日志 | ToDesk、向日葵、AnyDesk、TeamViewer 的日志与 trace 文件。只清日志，不碰配置、设备 ID、登录凭据、连接记录数据库；默认不随 --all 选中。 | 占用跳过 |
+| 325 | `remote_desktop_caches` | clear_dir | %PROGRAMDATA%/Oray/SunloginClient/logs | 向日葵服务日志 | ToDesk、向日葵、AnyDesk、TeamViewer 的日志与 trace 文件。只清日志，不碰配置、设备 ID、登录凭据、连接记录数据库；默认不随 --all 选中。 | 占用跳过 |
+| 326 | `remote_desktop_caches` | glob_files | %APPDATA%/AnyDesk :: ad*.trace | AnyDesk 用户 trace | ToDesk、向日葵、AnyDesk、TeamViewer 的日志与 trace 文件。只清日志，不碰配置、设备 ID、登录凭据、连接记录数据库；默认不随 --all 选中。 | 占用跳过 |
+| 327 | `remote_desktop_caches` | glob_files | %PROGRAMDATA%/AnyDesk :: ad*.trace | AnyDesk 服务 trace | ToDesk、向日葵、AnyDesk、TeamViewer 的日志与 trace 文件。只清日志，不碰配置、设备 ID、登录凭据、连接记录数据库；默认不随 --all 选中。 | 占用跳过 |
+| 328 | `remote_desktop_caches` | glob_files | %PROGRAMFILES%/TeamViewer :: TeamViewer*_Logfile.log | TeamViewer 日志(64位) | ToDesk、向日葵、AnyDesk、TeamViewer 的日志与 trace 文件。只清日志，不碰配置、设备 ID、登录凭据、连接记录数据库；默认不随 --all 选中。 | 占用跳过 |
+| 329 | `remote_desktop_caches` | glob_files | %PROGRAMDATA%/TeamViewer :: TeamViewer*_Logfile.log | TeamViewer 服务日志 | ToDesk、向日葵、AnyDesk、TeamViewer 的日志与 trace 文件。只清日志，不碰配置、设备 ID、登录凭据、连接记录数据库；默认不随 --all 选中。 | 占用跳过 |
+| 330 | `remote_desktop_caches` | glob_files | %APPDATA%/TeamViewer :: TeamViewer*_Logfile.log | TeamViewer 用户日志 | ToDesk、向日葵、AnyDesk、TeamViewer 的日志与 trace 文件。只清日志，不碰配置、设备 ID、登录凭据、连接记录数据库；默认不随 --all 选中。 | 占用跳过 |
 
-合计 **300** 条目标。
+合计 **330** 条目标。

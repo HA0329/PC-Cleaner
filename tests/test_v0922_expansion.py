@@ -1,0 +1,62 @@
+"""v0.9.22：虚拟化/远控/系统日志扩展的静态守门测试。"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RULES = ROOT / "pc_cleaner" / "rules.json"
+
+
+def _data() -> dict:
+    return json.loads(RULES.read_text(encoding="utf-8"))
+
+
+def _category(key: str) -> dict:
+    return next(c for c in _data()["categories"] if c["key"] == key)
+
+
+def test_expansion_counts() -> None:
+    data = _data()
+    assert len(data["categories"]) == 38
+    assert sum(len(c["targets"]) for c in data["categories"]) == 330
+
+
+def test_new_categories_are_opt_in_and_low_confidence() -> None:
+    for key in ("virtualization_caches", "remote_desktop_caches"):
+        category = _category(key)
+        assert category["risk"] == "moderate"
+        assert category["require_admin"] is True
+        assert category["all_excluded"] is True
+        assert category["trust"]["confidence"] == "low"
+        assert category["note"]
+        assert category["trust"]["rationale"]
+
+
+def test_new_paths_do_not_target_vm_disks_or_credentials() -> None:
+    paths = []
+    for key in ("virtualization_caches", "remote_desktop_caches"):
+        for target in _category(key)["targets"]:
+            paths.append(str(target.get("path", "")))
+            paths.append(str(target.get("base", "")))
+    joined = " ".join(paths).lower()
+    for forbidden in (".vmdk", ".vmx", "snapshot", "volumes", "images", "config.ini", "password", "credential"):
+        assert forbidden not in joined, forbidden
+
+
+def test_system_logs_include_iis_and_dotnet_targets() -> None:
+    labels = {t["label"] for t in _category("system_logs")["targets"]}
+    assert "IIS 站点日志" in labels
+    assert "IIS Express 日志" in labels
+    assert "ASP.NET 临时编译文件(64位)" in labels
+    assert "ASP.NET 临时编译文件(32位)" in labels
+    assert "Windows 备份日志" in labels
+    assert "安全启动度量日志" in labels
+
+
+def test_context_notes_are_present_on_new_categories() -> None:
+    for key in ("virtualization_caches", "remote_desktop_caches"):
+        category = _category(key)
+        assert len(category["note"]) >= 20
+        assert "不" in category["note"] or "只清" in category["note"]

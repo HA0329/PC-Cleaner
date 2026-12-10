@@ -34,15 +34,21 @@ def _by_key():
 
 def test_counts_and_trust_are_complete() -> None:
     specs = _specs()
-    assert len(specs) == 36
-    assert sum(len(s["targets"]) for s in specs) == 300
+    assert len(specs) == 38
+    assert sum(len(s["targets"]) for s in specs) == 330
     assert sum(1 for s in specs for t in s["targets"] if t.get("deep_only")) == 35
     assert validate_rules(specs) == []
     assert validate_rule_trust(specs) == []
     summary = trust_summary(specs)
-    assert summary["trusted_categories"] == 36
-    assert summary["documented_targets"] == 300
-    assert summary["low_confidence"] == ["downloads", "forensic_logs", "extreme_stealth"]
+    assert summary["trusted_categories"] == 38
+    assert summary["documented_targets"] == 330
+    assert summary["low_confidence"] == [
+        "downloads",
+        "forensic_logs",
+        "extreme_stealth",
+        "virtualization_caches",
+        "remote_desktop_caches",
+    ]
 
 
 def test_sources_resolve_and_have_urls() -> None:
@@ -55,6 +61,13 @@ def test_sources_resolve_and_have_urls() -> None:
         "mozilla-support",
         "opera-support",
         "zoom-support",
+        "vmware-support",
+        "docker-docs",
+        "todesk-support",
+        "sunlogin-support",
+        "anydesk-support",
+        "teamviewer-support",
+        "microsoft-iis",
     }
     for sid, src in sources.items():
         assert src["name"]
@@ -176,8 +189,8 @@ def test_rules_audit_doc_is_current() -> None:
     doc = ROOT / "docs" / "rules-audit.md"
     assert doc.exists()
     text = doc.read_text(encoding="utf-8")
-    assert "分类 | 36" in text
-    assert "目标 | 300" in text
+    assert "分类 | 38" in text
+    assert "目标 | 330" in text
     assert "forensic_logs" in text
     proc = subprocess.run(
         [sys.executable, str(ROOT / "tools" / "audit_rules.py"), "--check"],

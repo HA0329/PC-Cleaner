@@ -313,6 +313,16 @@ CATEGORY_META: dict[str, dict[str, Any]] = {
         "description": "Zoom / Discord / Telegram / Slack / Teams / 飞书等通信应用临时缓存",
         "risk": "safe",
     },
+    "virtualization_caches": {
+        "label": "虚拟机/容器缓存",
+        "description": "VMware / Docker Desktop / VirtualBox / WSL 的日志与构建缓存；不碰 VM 磁盘、镜像/卷、WSL vhdx",
+        "risk": "moderate",
+    },
+    "remote_desktop_caches": {
+        "label": "远程控制日志",
+        "description": "ToDesk / 向日葵 / AnyDesk / TeamViewer 的日志与 trace；不碰配置、设备 ID、凭据",
+        "risk": "moderate",
+    },
     "game_caches": {
         "label": "游戏平台缓存",
         "description": "Steam / Epic / Battle.net / GOG / Riot / 完美世界竞技平台缓存",

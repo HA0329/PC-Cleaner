@@ -1,7 +1,30 @@
 # Changelog
 
-> 本文件维护最近 6 个版本（0.9.16–0.9.21）。更早的 0.2.0–0.9.11 见
+> 本文件维护最近 6 个版本（0.9.17–0.9.22）。更早的 0.2.0–0.9.11 见
 > [docs/changelog-archive.md](docs/changelog-archive.md)。
+
+## 0.9.22 (2026-12)
+
+> 主题：**广度扩展第一批：虚拟化 / 远控 / 系统日志（+30 条）**。
+
+### 规则扩展
+
+- 新增 `virtualization_caches`（12 条，moderate + 管理员 + `all_excluded`）：
+  VMware 临时/支持日志、Docker Desktop 日志与 buildx 缓存、VirtualBox 服务/临时日志、
+  WSL 临时目录与日志；只清日志/缓存，不碰 VM 磁盘、快照、Docker 镜像/卷、WSL vhdx。
+- 新增 `remote_desktop_caches`（12 条，moderate + 管理员 + `all_excluded`）：
+  ToDesk / 向日葵 / AnyDesk / TeamViewer 的 Logs 与 trace；不碰配置、设备 ID、凭据。
+- `system_logs` 补 6 条：IIS 站点日志、IIS Express、ASP.NET 临时编译文件（32/64 位）、
+  WindowsBackup、MeasuredBoot；`.evtx` 仍在 `forensic_logs`。
+- 目标数 300→330，分类数 36→38；deep_only 保持 35。
+- 新增 7 个证据来源：VMware KB、Docker Docs、ToDesk、向日葵、AnyDesk、TeamViewer、
+  Microsoft IIS；新增分类置信度先标 `low`，明确尚未在 Windows 实机逐项复验。
+
+### 测试
+
+- 新增 `tests/test_v0922_expansion.py`（5 条）：扩展计数、新分类 opt-in、禁止 VM 磁盘/
+  凭据路径、IIS/ASP.NET 目标、分类说明完整性。
+- 测试总数 461→466；README 分类表、审计文档与安全边界同步。
 
 ## 0.9.21 (2026-12)
 

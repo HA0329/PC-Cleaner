@@ -76,7 +76,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          python -m pytest -q --cov=pc_cleaner --cov-report=term-missing --cov-report=xml 2>&1 | tee pytest.log
+          python -m pytest -q --cov=pc_cleaner --cov-fail-under=59 --cov-report=term-missing --cov-report=xml 2>&1 | tee pytest.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             echo "::group::--- 失败详情（pytest.log 摘要） ---"

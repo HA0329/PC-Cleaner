@@ -1,7 +1,42 @@
 # Changelog
 
-> 本文件维护最近 6 个版本（0.9.15–0.9.20）。更早的 0.2.0–0.9.11 见
+> 本文件维护最近 6 个版本（0.9.16–0.9.21）。更早的 0.2.0–0.9.11 见
 > [docs/changelog-archive.md](docs/changelog-archive.md)。
+
+## 0.9.21 (2026-12)
+
+> 主题：**300 条规则的可信度工程（Windows-only 静态审计）**。
+
+### 证据链与可信度
+
+- `rules.json` 新增顶层 `sources` 证据目录（厂商文档 / BleachBit、Dism++ 上游规则 /
+  本机观察），36 个分类全部补 `trust`：confidence、sources、reviewed_at、
+  verification、scope、rationale；每条目标都有 `label`，并可通过自身 `why`
+  或分类 `note` 追溯。
+- 新增 `validate_rule_trust()` 与 `trust_summary()`；`--validate-rules` 在原有
+  格式校验后输出可信度摘要（低置信度只提示、不拦截）。
+- 新增 `tools/audit_rules.py`，从 `rules.json` 生成 `docs/rules-audit.md`
+  （36 分类总表 + 300 条目标明细），并支持 `--check` 校验文档是否过期。
+
+### 路径与风险闸门
+
+- 修正 3 条已确认路径：Firefox `cache2` 改用 `%LOCALAPPDATA%`；Opera
+  `Cache/GPUCache` 改用 `%LOCALAPPDATA%` 并支持 `Default/Cache`；Zoom 增加
+  官方建议的 `%APPDATA%\Zoom\data`。
+- 新增 `forensic_logs`（risky + 需管理员 + `all_excluded`）：把 `system_admin`
+  与 `extreme_stealth` 中的 `.evtx` 事件日志集中隔离；事件日志不是缓存，默认不选。
+- 新增 `cloud_reauth`（moderate + `all_excluded`）：OneDrive `FileCoAuth`
+  清空后需重新登录，移出 safe 分类。
+- `dev_caches`、`usage_traces` 改为 `all_excluded`，避免 `--all` 隐式清理开发缓存
+  与使用痕迹；重复目标显式登记 `overlap`，不再静默重复。
+- 分类数 34→36，目标数保持 300；deep_only 36→35（FileCoAuth 不再要求深度扫描）。
+
+### 文档与测试
+
+- README 分类表扩到 36 个，修正 `system_temp` 仍写“最近文档”的旧文案；
+  安全边界新增“事件日志不混入普通清理”。
+- 新增 `tests/test_v0921_trust.py`（9 条）静态校验来源解析、300 条说明、
+  风险闸门、错路径、重复登记与审计文档同步；测试总数 452→461。
 
 ## 0.9.20 (2026-12)
 

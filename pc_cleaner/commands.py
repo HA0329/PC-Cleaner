@@ -465,6 +465,30 @@ def _cmd_validate_rules(audit_local: bool = False) -> int:
             f"其中 {deep_only} 个 deep_only。"
         )
     )
+    # v0.9.21：可信度摘要（仅统计内置规则；自定义规则没有 trust 不算错误）
+    try:
+        from .rules import trust_summary
+
+        summary = trust_summary()
+        conf = summary["confidence"]
+        _echo(
+            dim(
+                "🛡 可信度："
+                f"{summary['trusted_categories']}/{summary['categories']} 分类有证据，"
+                f"{summary['documented_targets']}/{summary['targets']} 目标有说明；"
+                f"confidence high={conf['high']} / medium={conf['medium']} / low={conf['low']}。"
+            )
+        )
+        if summary["low_confidence"]:
+            _echo(
+                dim(
+                    "   低置信度分类（不拦截，仅提示）："
+                    + ", ".join(summary["low_confidence"])
+                )
+            )
+    except Exception as exc:  # noqa: BLE001 摘要失败不应影响校验结果
+        _echo(yellow(f"⚠ 可信度摘要生成失败（不影响校验结果）: {exc!r}"))
+
     # v0.9.3：警告不影响退出码，但会如实打印（死规则 / 冗余规则 / 风险错配）
     warnings: list[str] = []
     try:

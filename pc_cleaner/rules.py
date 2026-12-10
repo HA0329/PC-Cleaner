@@ -275,7 +275,7 @@ def is_clear_root(path) -> bool:
 CATEGORY_META: dict[str, dict[str, Any]] = {
     "system_temp": {
         "label": "系统临时文件",
-        "description": "用户/系统 Temp、缩略图/图标缓存、窗口缓存、错误报告、最近文档",
+        "description": "用户 Temp、缩略图/图标缓存、窗口缓存、错误报告；最近文档已归 usage_traces",
         "risk": "safe",
     },
     "gpu_caches": {
@@ -330,7 +330,7 @@ CATEGORY_META: dict[str, dict[str, Any]] = {
     },
     "dev_caches": {
         "label": "开发工具缓存",
-        "description": "pnpm/npm/pip/uv/yarn/Go/cargo/NuGet/Gradle 缓存与散落工具缓存",
+        "description": "pnpm/npm/pip/uv/yarn/Go/cargo/NuGet/Gradle 缓存与散落工具缓存；不随 --all 选中",
         "risk": "moderate",
     },
     "downloads": {
@@ -340,7 +340,7 @@ CATEGORY_META: dict[str, dict[str, Any]] = {
     },
     "downloads_temp": {
         "label": "未完成下载/下载残片",
-        "description": "Downloads 根目录的 .crdownload/.part 等 7 天未修改残片",
+        "description": "Downloads 根目录的 .crdownload/.part 等 30 天未修改残片",
         "risk": "moderate",
     },
     "downloads_installers": {
@@ -360,8 +360,13 @@ CATEGORY_META: dict[str, dict[str, Any]] = {
     },
     "system_admin": {
         "label": "系统深度清理(需管理员)",
-        "description": "Windows 更新缓存、系统 Temp、chkdsk 残留、更新日志、预读取、事件日志、崩溃转储、$WinREAgent、设备元数据缓存",
+        "description": "Windows 更新缓存、系统 Temp、chkdsk 残留、更新日志、预读取、崩溃转储、$WinREAgent、设备元数据缓存；事件日志已移至 forensic_logs",
         "risk": "moderate",
+    },
+    "forensic_logs": {
+        "label": "Windows 事件日志(高风险)",
+        "description": "Windows 事件日志 .evtx（归档/30 天以上/超大日志）；删除会破坏审计与排障证据，单独隔离、默认不选",
+        "risk": "risky",
     },
     "system_wer": {
         "label": "Windows 错误报告归档(需管理员)",
@@ -371,7 +376,7 @@ CATEGORY_META: dict[str, dict[str, Any]] = {
     "system_logs": {
         "label": "系统日志与诊断残留",
         "description": "DISM/CBS/waasmedic 日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新状态",
-        "risk": "safe",
+        "risk": "moderate",
     },
     "broken_shortcuts": {
         "label": "失效快捷方式",
@@ -380,7 +385,7 @@ CATEGORY_META: dict[str, dict[str, Any]] = {
     },
     "usage_traces": {
         "label": "使用痕迹",
-        "description": "最近打开的文档、跳转列表缓存、PowerShell 命令历史（不删用户文件，清空后系统自动重建）",
+        "description": "最近打开的文档、跳转列表缓存、PowerShell 命令历史；不删用户文件，清空后系统自动重建；不随 --all 选中",
         "risk": "moderate",
     },
     "windows_old": {
@@ -406,7 +411,7 @@ CATEGORY_META: dict[str, dict[str, Any]] = {
     "database_compact": {
         "label": "浏览器数据库压缩",
         "description": "对 History/Web Data/Login Data/Cookies/places.sqlite 执行 VACUUM 释放碎片（不删除数据）",
-        "risk": "safe",
+        "risk": "moderate",
     },
     "webview2_caches": {
         "label": "WebView2 嵌入式浏览器缓存",
@@ -425,8 +430,13 @@ CATEGORY_META: dict[str, dict[str, Any]] = {
     },
     "cloud_app_hidden": {
         "label": "云盘与商店应用缓存",
-        "description": "OneDrive 缓存/授权缓存、Windows Store 应用临时文件",
+        "description": "OneDrive 本地缓存、Windows Store 应用状态、UWP AC/Temp/INetCache；FileCoAuth 已移至 cloud_reauth",
         "risk": "safe",
+    },
+    "cloud_reauth": {
+        "label": "OneDrive 重新授权缓存",
+        "description": "OneDrive FileCoAuth 授权缓存；清空后需重新登录，不属于无感缓存",
+        "risk": "moderate",
     },
     "java_rdp_legacy": {
         "label": "Java/远程桌面/字体缓存",
@@ -446,7 +456,7 @@ CATEGORY_META: dict[str, dict[str, Any]] = {
     },
     "extreme_stealth": {
         "label": "变态级隐蔽缓存(系统账户)",
-        "description": "SYSTEM 账户缓存、CBS 历史日志、大体积事件日志、下载残留、音视频客户端缓存",
+        "description": "CBS 历史日志、下载残留、音视频客户端缓存；事件日志已移至 forensic_logs",
         "risk": "moderate",
     },
 }
@@ -470,6 +480,17 @@ def _load_builtin_rules() -> list[dict[str, Any]]:
     if not isinstance(cats, list):
         raise RuntimeError(f"内置规则文件 {path} 格式错误：缺少 categories 列表")
     return [c for c in cats if isinstance(c, dict) and c.get("key")]
+
+
+def load_rule_sources() -> dict[str, dict[str, Any]]:
+    """读取 rules.json 顶层的 ``sources`` 证据目录（v0.9.21）。"""
+    path = Path(__file__).with_name("rules.json")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    raw = data.get("sources")
+    return raw if isinstance(raw, dict) else {}
 
 
 def _filter_targets(spec: dict[str, Any], deep: bool) -> dict[str, Any]:
@@ -1039,6 +1060,119 @@ def _warn_user_data_risk(specs, warnings: list[str]) -> None:
                         "但分类 risk=safe（建议降级为 risky 或加阈值）"
                     )
                     break
+
+
+VALID_CONFIDENCE: set[str] = {"high", "medium", "low"}
+
+
+def validate_rule_trust(
+    specs: list[dict[str, Any]] | None = None,
+    sources: dict[str, dict[str, Any]] | None = None,
+) -> list[str]:
+    """校验规则可信度元数据（v0.9.21）。
+
+    这是 ``--validate-rules`` 的静态可信度层，不检查 Windows 路径是否真的存在：
+    - 每个分类必须有 ``note`` 与 ``trust``；
+    - ``trust`` 必须给出 confidence / sources / reviewed_at / verification /
+      scope / rationale，且 sources 必须能在顶层 ``sources`` 目录中解析；
+    - 每条 target 必须有 label，并能通过自身 ``why`` 或分类 ``note`` 得到说明。
+    """
+    if specs is None:
+        specs = _builtin_specs(deep=True)
+    if sources is None:
+        sources = load_rule_sources()
+    errors: list[str] = []
+    for i, cat in enumerate(specs, start=1):
+        if not isinstance(cat, dict):
+            errors.append(f"分类 #{i} 不是对象")
+            continue
+        key = cat.get("key") or f"#{i}"
+        if not cat.get("note"):
+            errors.append(f"[{key}] 缺少 note（目标级说明的兜底）")
+        tr = cat.get("trust")
+        if not isinstance(tr, dict):
+            errors.append(f"[{key}] 缺少 trust 证据对象")
+            continue
+        confidence = tr.get("confidence")
+        if confidence not in VALID_CONFIDENCE:
+            errors.append(
+                f"[{key}] trust.confidence 非法: {confidence!r}"
+                "（应为 high/medium/low）"
+            )
+        raw_sources = tr.get("sources")
+        if not isinstance(raw_sources, list) or not raw_sources:
+            errors.append(f"[{key}] trust.sources 必须是非空列表")
+        else:
+            for sid in raw_sources:
+                if not isinstance(sid, str) or not sid:
+                    errors.append(f"[{key}] trust.sources 含空/非字符串项")
+                elif sid not in sources:
+                    errors.append(f"[{key}] trust.sources 引用了未知来源: {sid}")
+        for field in ("reviewed_at", "verification", "scope", "rationale"):
+            if not str(tr.get(field) or "").strip():
+                errors.append(f"[{key}] trust.{field} 不能为空")
+        targets = cat.get("targets")
+        if not isinstance(targets, list) or not targets:
+            errors.append(f"[{key}] targets 为空或非列表")
+            continue
+        for j, target in enumerate(targets, start=1):
+            if not isinstance(target, dict):
+                errors.append(f"[{key}] targets[{j}] 不是对象")
+                continue
+            if not str(target.get("label") or "").strip():
+                errors.append(f"[{key}] targets[{j}] 缺少 label")
+            if not target.get("why") and not cat.get("note"):
+                errors.append(f"[{key}] targets[{j}] 缺少 why，且分类无 note")
+            if target.get("overlap") is not None and not str(
+                target.get("overlap") or ""
+            ).strip():
+                errors.append(f"[{key}] targets[{j}] overlap 不能为空字符串")
+    return errors
+
+
+def trust_summary(specs: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """返回规则可信度摘要（供 ``--validate-rules`` 与审计脚本使用）。"""
+    if specs is None:
+        specs = _builtin_specs(deep=True)
+    counts = {"high": 0, "medium": 0, "low": 0}
+    low: list[str] = []
+    source_ids: set[str] = set()
+    targets = 0
+    documented_targets = 0
+    trusted_categories = 0
+    noted_categories = 0
+    for cat in specs:
+        if not isinstance(cat, dict):
+            continue
+        if cat.get("note"):
+            noted_categories += 1
+        tr = cat.get("trust")
+        if isinstance(tr, dict):
+            trusted_categories += 1
+            conf = str(tr.get("confidence") or "")
+            if conf in counts:
+                counts[conf] += 1
+            if conf == "low":
+                low.append(str(cat.get("key") or "?"))
+            for sid in tr.get("sources", []) or []:
+                if isinstance(sid, str):
+                    source_ids.add(sid)
+        for target in cat.get("targets", []) or []:
+            if not isinstance(target, dict):
+                continue
+            targets += 1
+            if target.get("why") or cat.get("note"):
+                documented_targets += 1
+    return {
+        "categories": len([c for c in specs if isinstance(c, dict)]),
+        "targets": targets,
+        "noted_categories": noted_categories,
+        "trusted_categories": trusted_categories,
+        "documented_targets": documented_targets,
+        "confidence": counts,
+        "low_confidence": low,
+        "sources": sorted(source_ids),
+    }
 
 
 def validate_rules(

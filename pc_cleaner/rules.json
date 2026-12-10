@@ -1,6 +1,6 @@
 {
-  "version": "0.9.20",
-  "description": "PC Junk Cleaner 内置清理规则（基于本机实测 + BleachBit/Dism++ 吸收扩充）。v0.9.3 安全加固：删除 clear_dir %LOCALAPPDATA%/npm-cache 父规则（它会连带清空正在运行的 npx/AI 工具，改为只清 _npx/_cacache/_logs）；删除微信 3.x 数据目录、ProgramData/Package Cache、WinSxS、$Recycle.Bin、System32/config/systemprofile 等不可逆或不受支持的规则；新增 ALLOWED_CLEAR_UNDER_PROTECTED（%WINDIR%/System32/LogFiles 与 %WINDIR%/System32/winevt/Logs 仅允许清空内容，根目录不可删）；缓存类规则批量加 skip_if_in_use（被运行中进程占用时跳过）；find_dirs 一律显式 max_depth；chkdsk found.* 由 delete 改为 clear。v0.9.2 增强（本机实测校准）：微信 4.x 补齐 xplugin 插件模块（本机 636MB）与 radium 小程序容器缓存（本机 173MB）、网络缓存通配 net_*、3.x 遗留日志；开发缓存补齐 npm _npx（本机 212MB）/ _cacache / _logs、corepack、各盘根 pnpm store、Maven 仓库、VS Code 日志、JetBrains 日志；新增 system_logs 分类（DISM/CBS/waasmedic/SIH/NetSetup 日志、System32\\LogFiles、setupapi/setuperr 安装日志、USOShared/USOPrivate 更新状态、传递优化缓存、Panther、security\\logs 等）；直播伴侣补齐 perfectworldarena Partitions 与日志；Steam 着色器缓存加规则级 max_depth 避免遍历上百 GB 游戏目录。v0.9.1：所有规则改用标准环境变量/应用默认位置表达，跨机器、跨用户皆可用；补充微信 4.x 升级包与日志缓存、NVIDIA App/Overlay 界面缓存、WebView2 嵌入式浏览器缓存、本地游戏/直播伴侣缓存与 LocalLow GPU 缓存。v0.9.0：BleachBit 浏览器站点数据（DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎、同步数据）、浏览器数据库压缩（compact_db，VACUUM 释放碎片不删数据）、Dism++ 空间回收补充（Windows 事件日志、崩溃内存转储 MEMORY.DMP、.NET 原生映像缓存）。 v0.9.9 新增：broken_shortcuts（失效快捷方式 —— 纯 Python 解析 .lnk，只清「目标所在卷可访问但目标确实不存在」的死链；离线盘/移动盘/网络共享/URL/系统命名空间一律不动，Startup 默认排除）与 usage_traces（使用痕迹 —— 最近文档、跳转列表、PowerShell 命令历史；同时把 Recent 从 system_temp 移出，不再被 safe 分类静默清空）。分类数 34、目标数 300。 v0.9.12：新增下载安装包/未完成下载/已解压压缩包、系统级 WER，扩展系统/GPU/通信/浏览器缓存覆盖。 v0.9.13：Office/Adobe/微信小程序缓存改为默认清理；缓存/临时目录被占用时只清未锁定子项。 v0.9.14：菜单新增一键推荐（p）、深度切换（D）、管理员重启（e），并把 rules.json 的分类说明展示到详情页。 v0.9.15：工程质量整改（ruff/mypy 闸门、仓库卫生、异常链与流重配健壮性），规则内容未变。 v0.9.16：精简 README/CHANGELOG 文档（旧版本记录归档），规则内容未变。 v0.9.18：system_logs 改为 moderate + require_admin，移除安全审计日志/事件日志归档/SystemData 三个高风险目标；delete_dir 支持 paths；统计与校验修复。 v0.9.19：database_compact 降为 moderate；java/crash 的系统字体缓存、遥测 ServiceStore 移入 system_admin；目标数 301→300。",
+  "version": "0.9.21",
+  "description": "PC Junk Cleaner 内置清理规则（基于本机实测 + BleachBit/Dism++ 吸收扩充）。v0.9.3 安全加固：删除 clear_dir %LOCALAPPDATA%/npm-cache 父规则（它会连带清空正在运行的 npx/AI 工具，改为只清 _npx/_cacache/_logs）；删除微信 3.x 数据目录、ProgramData/Package Cache、WinSxS、$Recycle.Bin、System32/config/systemprofile 等不可逆或不受支持的规则；新增 ALLOWED_CLEAR_UNDER_PROTECTED（%WINDIR%/System32/LogFiles 与 %WINDIR%/System32/winevt/Logs 仅允许清空内容，根目录不可删）；缓存类规则批量加 skip_if_in_use（被运行中进程占用时跳过）；find_dirs 一律显式 max_depth；chkdsk found.* 由 delete 改为 clear。v0.9.2 增强（本机实测校准）：微信 4.x 补齐 xplugin 插件模块（本机 636MB）与 radium 小程序容器缓存（本机 173MB）、网络缓存通配 net_*、3.x 遗留日志；开发缓存补齐 npm _npx（本机 212MB）/ _cacache / _logs、corepack、各盘根 pnpm store、Maven 仓库、VS Code 日志、JetBrains 日志；新增 system_logs 分类（DISM/CBS/waasmedic/SIH/NetSetup 日志、System32\\LogFiles、setupapi/setuperr 安装日志、USOShared/USOPrivate 更新状态、传递优化缓存、Panther、security\\logs 等）；直播伴侣补齐 perfectworldarena Partitions 与日志；Steam 着色器缓存加规则级 max_depth 避免遍历上百 GB 游戏目录。v0.9.1：所有规则改用标准环境变量/应用默认位置表达，跨机器、跨用户皆可用；补充微信 4.x 升级包与日志缓存、NVIDIA App/Overlay 界面缓存、WebView2 嵌入式浏览器缓存、本地游戏/直播伴侣缓存与 LocalLow GPU 缓存。v0.9.0：BleachBit 浏览器站点数据（DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎、同步数据）、浏览器数据库压缩（compact_db，VACUUM 释放碎片不删数据）、Dism++ 空间回收补充（Windows 事件日志、崩溃内存转储 MEMORY.DMP、.NET 原生映像缓存）。 v0.9.9 新增：broken_shortcuts（失效快捷方式 —— 纯 Python 解析 .lnk，只清「目标所在卷可访问但目标确实不存在」的死链；离线盘/移动盘/网络共享/URL/系统命名空间一律不动，Startup 默认排除）与 usage_traces（使用痕迹 —— 最近文档、跳转列表、PowerShell 命令历史；同时把 Recent 从 system_temp 移出，不再被 safe 分类静默清空）。分类数 34、目标数 300。 v0.9.12：新增下载安装包/未完成下载/已解压压缩包、系统级 WER，扩展系统/GPU/通信/浏览器缓存覆盖。 v0.9.13：Office/Adobe/微信小程序缓存改为默认清理；缓存/临时目录被占用时只清未锁定子项。 v0.9.14：菜单新增一键推荐（p）、深度切换（D）、管理员重启（e），并把 rules.json 的分类说明展示到详情页。 v0.9.15：工程质量整改（ruff/mypy 闸门、仓库卫生、异常链与流重配健壮性），规则内容未变。 v0.9.16：精简 README/CHANGELOG 文档（旧版本记录归档），规则内容未变。 v0.9.18：system_logs 改为 moderate + require_admin，移除安全审计日志/事件日志归档/SystemData 三个高风险目标；delete_dir 支持 paths；统计与校验修复。 v0.9.19：database_compact 降为 moderate；java/crash 的系统字体缓存、遥测 ServiceStore 移入 system_admin；目标数 301→300。 v0.9.21：规则可信度工程（36 分类 / 300 目标）：新增 sources 证据目录与 category.trust（confidence/sources/reviewed_at/verification/scope/rationale）；修正 Firefox/Opera 缓存 Local 路径与 Zoom data 路径；事件日志 .evtx 移入 forensic_logs（risky + 管理员 + 不随 --all），OneDrive FileCoAuth 移入 cloud_reauth（moderate + 不随 --all）；dev_caches/usage_traces 改为 all_excluded；重复规则登记 overlap；新增规则可信度静态校验与审计文档。",
   "note": "路径支持 Windows 环境变量（%TEMP% / %LOCALAPPDATA% / %APPDATA% / %WINDIR% / %USERPROFILE% / %SYSTEMDRIVE%）、~ 与 <CWD> 占位符；分隔符统一使用 /，运行时自动规范化。带 \"deep_only\": true 的规则只在 --deep 深度模式下启用；require_admin: true 表示需管理员权限。find_dirs 可带 \"max_depth\" 限制下探层数（避免遍历巨型目录）；glob_files / files_by_rule / zero_byte_files 可带 \"ext\" 扩展名过滤；\"skip_if_in_use\": true 表示该目标被运行中进程占用（存在打开句柄，或某进程的可执行文件/命令行位于目标之内）时跳过并计入 skipped —— 用于避免删除正在运行的程序（npm _npx、系统更新缓存等）；分类级 \"partial_if_in_use\": true 时，CLEAR 目标只逐项清理未锁定子项，而不是整目标跳过（仅用于缓存/临时目录）。所有路径均以标准环境变量与软件默认位置表达，任何用户/任何电脑均可生效；本机特有的盘符路径（如 D:/Steam、D:/.pnpm-store）仅作为额外候选，目标盘符不存在时自动跳过，不影响其它机器。",
   "manual_notes": "以下为 BleachBit/Dism++ 中的项目，但属于【注册表 / 系统级工具】范畴，本工具只做只读扫描或干脆不处理，绝不删除：1) MUICache——注册表 HKCU\\Software\\Microsoft\\Windows\\Shell\\MUICache（以及 HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache）：v0.9.9 起由 `--registry-scan` 只读报告其中的孤儿缓存，**不删除**；2) 快速运行/最近查询/Shellbags——注册表 RunMRU / TypedPaths / BagMRU：RunMRU 与 TypedPaths 属使用痕迹（本工具不清理注册表，保持只读）；BagMRU/Shellbags 属取证类键，涉及外壳行为，明确不扫；3) 剪贴板——系统剪贴板内容（非文件）；4) 释放磁盘空闲区域——需要覆盖写空白扇区（如 sdelete / cipher /w）；5) 系统还原点——卷影副本（vssadmin delete shadows）；6) 被取代的WinSxS组件——DISM /online /cleanup-image/startcomponentcleanup；7) 以前的Dism++组件——Dism++ 自身残留，通常随其卸载清理；8) 零售演示离线内容 / 损坏的Appx——需按版本判定，建议用 DISM 或系统清理。关于注册表：本工具**只提供只读扫描**（--registry-scan / MCP registry_scan），CLI 与 MCP 均无清理入口 —— 删除注册表项不释放磁盘空间，且误删风险高；要动手请自行用 regedit 核对，并先 `reg export <路径> backup.reg` 备份。",
   "categories": [
@@ -61,7 +61,20 @@
           "skip_if_in_use": true
         }
       ],
-      "partial_if_in_use": true
+      "partial_if_in_use": true,
+      "note": "用户级临时文件、CrashDumps、Explorer 缩略图/图标缓存、WebCache、用户 WER 与字体缓存。最近文档/跳转列表已归 usage_traces，不在本类；默认清理的是可重建内容。",
+      "trust": {
+        "confidence": "high",
+        "sources": [
+          "microsoft-learn",
+          "bleachbit",
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "Windows 临时/缓存目录，删除后系统或应用自动重建；不包含用户文档。"
+      }
     },
     {
       "key": "gpu_caches",
@@ -123,13 +136,25 @@
           "skip_if_in_use": true
         }
       ],
-      "partial_if_in_use": true
+      "partial_if_in_use": true,
+      "note": "NVIDIA/AMD/Intel/DirectX 着色器、计算与持久缓存；驱动和游戏会自动重建。只清缓存目录，不碰驱动安装目录。",
+      "trust": {
+        "confidence": "high",
+        "sources": [
+          "local-observation",
+          "bleachbit"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "着色器缓存由驱动/游戏重建；路径位于用户 Local 缓存，不涉及驱动安装目录。"
+      }
     },
     {
       "key": "nvidia_app_cache",
       "label": "NVIDIA 应用缓存",
       "risk": "safe",
-      "note": "NVIDIA App（GeForce Experience 的替代品）与 NVIDIA Overlay 均基于 CEF（Chromium）界面，其 CefCache 与组件缓存可安全清理并自动重建，不影响驱动与游戏设置。",
+      "note": "NVIDIA App / Overlay 的 CEF 界面缓存与 ApplicationOntology 应用识别缓存；不含驱动、设置和游戏配置。",
       "targets": [
         {
           "type": "clear_dir",
@@ -151,7 +176,17 @@
           "skip_if_in_use": true
         }
       ],
-      "partial_if_in_use": true
+      "partial_if_in_use": true,
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "NVIDIA App 的界面/识别缓存，路径来自实机观察；不涉及驱动和设置。"
+      }
     },
     {
       "key": "web_cache",
@@ -322,16 +357,16 @@
         },
         {
           "type": "glob_dirs",
-          "base": "%APPDATA%/Opera Software/Opera Stable",
-          "pattern": "Cache",
+          "base": "%LOCALAPPDATA%/Opera Software/Opera Stable",
+          "pattern": "**/Cache",
           "action": "clear",
           "label": "Opera 缓存",
           "skip_if_in_use": true
         },
         {
           "type": "glob_dirs",
-          "base": "%APPDATA%/Opera Software/Opera Stable",
-          "pattern": "GPUCache",
+          "base": "%LOCALAPPDATA%/Opera Software/Opera Stable",
+          "pattern": "**/GPUCache",
           "action": "clear",
           "label": "Opera GPU 缓存",
           "skip_if_in_use": true
@@ -395,13 +430,27 @@
           "skip_if_in_use": true
         }
       ],
-      "partial_if_in_use": true
+      "partial_if_in_use": true,
+      "note": "Edge/Chrome/Firefox/Brave/Vivaldi/Opera/QQ/搜狗/Steam 的网页缓存与 INetCache。Firefox cache2、Opera Cache 已按官方 Local 路径修正；Cookie/历史/登录数据在 browser_privacy/browser_data，不在本类。",
+      "trust": {
+        "confidence": "high",
+        "sources": [
+          "mozilla-support",
+          "opera-support",
+          "bleachbit",
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "浏览器缓存目录由厂商/上游规则支持；Firefox 与 Opera 的 Local 路径已按官方说明修正。"
+      }
     },
     {
       "key": "wechat_cache",
       "label": "微信运行缓存",
       "risk": "safe",
-      "note": "本机为微信 4.x（Weixin）：聊天记录等数据在数据目录（如 D:/WeixinShuju，含 xwechat_files），本工具绝不触碰；此处只清理 %APPDATA%/Tencent/xwechat 下的运行缓存（网络缓存、日志、崩溃报告、升级包、小程序缓存与插件模块），均为可重建内容。请在微信退出后清理；聊天数据请用微信「设置 → 存储空间」清理。xplugin/plugins（插件模块）与 radium（小程序容器缓存）清理后微信会按需重新下载/重建；这些目标被微信进程占用时会自动跳过（skip_if_in_use）。微信 3.x 数据目录（Documents/WeChat Files）已从规则中移除，不再列入清理范围。",
+      "note": "微信 4.x 网络缓存、日志、升级包、插件模块与小程序容器缓存；3.x 只清日志/临时目录。聊天数据目录（xwechat_files、WeChat Files）绝不触碰。",
       "targets": [
         {
           "type": "clear_dir",
@@ -533,13 +582,23 @@
           "label": "微信 3.x 临时文件（若存在）",
           "skip_if_in_use": true
         }
-      ]
+      ],
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "微信 4.x 缓存路径来自实机观察；聊天数据目录有独立保护名单，规则只触及可重建缓存。"
+      }
     },
     {
       "key": "office_caches",
       "label": "办公软件缓存",
       "risk": "safe",
-      "note": "Microsoft Office 和 WPS 的本地同步缓存、临时文件，删除后软件会自动重建，不影响文档内容。",
+      "note": "Office 文档同步缓存、智能查找缓存、WPS 缓存；均为可重建的本地副本，云端文件不受影响。",
       "targets": [
         {
           "type": "clear_dir",
@@ -560,13 +619,23 @@
           "skip_if_in_use": true
         }
       ],
-      "partial_if_in_use": true
+      "partial_if_in_use": true,
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "Office/WPS 缓存为本地副本；路径来自实机观察，云端文件不受影响。"
+      }
     },
     {
       "key": "media_caches",
       "label": "多媒体设计软件缓存",
       "risk": "safe",
-      "note": "Adobe Premiere Pro / After Effects 等软件的媒体缓存（峰值、预览），可安全删除并自动重建。",
+      "note": "Adobe Premiere Pro / After Effects 媒体缓存与缓存文件；项目工程和源素材不在此列。",
       "targets": [
         {
           "type": "clear_dir",
@@ -581,19 +650,33 @@
           "skip_if_in_use": true
         }
       ],
-      "partial_if_in_use": true
+      "partial_if_in_use": true,
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "Adobe 媒体缓存可重建；项目工程和源素材不在规则内。"
+      }
     },
     {
       "key": "comm_caches",
       "label": "通信工具缓存",
       "risk": "safe",
-      "note": "Zoom、Discord、Telegram、Slack、Teams、飞书等通信应用的临时缓存，可安全清理；请先退出对应应用。",
+      "note": "Zoom / Discord / Telegram / Slack / Teams / 飞书缓存与更新残留。Zoom 按官方说明清 cache/data；Teams/Slack/飞书只清 Cache/Code Cache/GPUCache。",
       "targets": [
         {
           "type": "clear_dir",
-          "path": "%APPDATA%/Zoom/cache",
-          "label": "Zoom 会议缓存",
-          "skip_if_in_use": true
+          "label": "Zoom 缓存/数据",
+          "skip_if_in_use": true,
+          "paths": [
+            "%APPDATA%/Zoom/cache",
+            "%APPDATA%/Zoom/data"
+          ],
+          "why": "Zoom 官方建议清理 data 下的缓存；旧版 cache 目录仍作为候选保留。"
         },
         {
           "type": "clear_dir",
@@ -647,7 +730,18 @@
           "skip_if_in_use": true
         }
       ],
-      "partial_if_in_use": true
+      "partial_if_in_use": true,
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "zoom-support",
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "Zoom 路径按官方说明；其他通信工具缓存路径来自实机观察，均为可重建缓存。"
+      }
     },
     {
       "key": "game_caches",
@@ -729,7 +823,18 @@
           "skip_if_in_use": true
         }
       ],
-      "partial_if_in_use": true
+      "partial_if_in_use": true,
+      "note": "Steam/Epic/Battle.net/GOG/Riot/完美世界平台的缓存、日志与着色器；不碰 steamapps/common 游戏本体和存档。",
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "平台缓存和日志可重建；不触碰 steamapps/common 与存档。"
+      }
     },
     {
       "key": "game_runtime_cache",
@@ -775,13 +880,24 @@
           "deep_only": true,
           "skip_if_in_use": true
         }
-      ]
+      ],
+      "note": "无畏契约/三角洲/Unreal/CS:GO 运行时缓存与日志；CS:GO 可能含配置，标 moderate，清理前需确认。",
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "运行时缓存可重建；CS:GO 可能含配置，因此保持 moderate 并在说明中要求确认。"
+      }
     },
     {
       "key": "live_stream_cache",
       "label": "直播伴侣/电竞平台缓存",
       "risk": "moderate",
-      "note": "抖音直播伴侣（webcast_mate）与完美世界竞技平台（Wmpvp / perfectworldarena）的网页分区缓存与运行日志，均基于 Chromium，可安全重建。请在对应应用退出后清理。",
+      "note": "抖音直播伴侣、完美世界竞技平台、Wmpvp 的网页分区、WebStore、组件缓存与运行日志；不碰直播配置和录制文件。",
       "targets": [
         {
           "type": "clear_dir",
@@ -844,7 +960,17 @@
           "skip_if_in_use": true
         }
       ],
-      "partial_if_in_use": true
+      "partial_if_in_use": true,
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "直播伴侣/电竞平台缓存与日志可重建；不触碰录制文件和直播配置。"
+      }
     },
     {
       "key": "dev_caches",
@@ -1091,7 +1217,20 @@
           "deep_only": true,
           "skip_if_in_use": true
         }
-      ]
+      ],
+      "note": "pnpm/npm/pip/uv/yarn/Go/cargo/NuGet/Gradle/Maven、IDE 日志、Electron/Docker/Unity 缓存。均可重建但成本高，all_excluded，需显式选择。",
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "local-observation",
+          "bleachbit"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "开发缓存可重建但成本高；all_excluded，避免 --all 隐式清理。"
+      },
+      "all_excluded": true
     },
     {
       "key": "downloads_temp",
@@ -1139,14 +1278,24 @@
           "skip_if_in_use": true,
           "label": "未完成下载(.download)"
         }
-      ]
+      ],
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "未完成下载残片有 30 天与占用保护；不递归、不碰已完成文件。"
+      }
     },
     {
       "key": "downloads_installers",
       "label": "下载的安装包/镜像/压缩包",
       "risk": "moderate",
       "all_excluded": true,
-      "note": "Downloads 根目录中的安装包、系统镜像与大型压缩包，按体积与 90/180 天阈值筛选；不随 --all 选中，需用 --clean downloads_installers 单独选择。",
+      "note": "Downloads 根目录 90/180 天未修改、达到体积阈值的安装包/镜像/压缩包；all_excluded，不随 --all 选中。",
       "targets": [
         {
           "type": "glob_files",
@@ -1229,14 +1378,24 @@
           "skip_if_in_use": true,
           "label": "下载的更新包(.cab)"
         }
-      ]
+      ],
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "安装包/镜像有 90/180 天和体积阈值；all_excluded，需显式选择。"
+      }
     },
     {
       "key": "downloads_extracted",
       "label": "已解压的下载压缩包",
       "risk": "moderate",
       "all_excluded": true,
-      "note": "只有当压缩包旁边存在同名解压目录时才视为残留（foo.zip 与 foo/ 并存），避免误删尚未解压的下载；只删压缩包，不动解压目录。",
+      "note": "仅当压缩包旁存在同名解压目录时才清理，且要求 30 天未修改、达到体积阈值；all_excluded。",
       "targets": [
         {
           "type": "glob_files",
@@ -1268,7 +1427,17 @@
           "skip_if_in_use": true,
           "label": "已解压的压缩包(.rar)"
         }
-      ]
+      ],
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "仅在存在同名解压目录时清理压缩包，且有 30 天/体积阈值；all_excluded。"
+      }
     },
     {
       "key": "downloads",
@@ -1282,7 +1451,18 @@
           "older_than_days": 180,
           "label": "下载的大/旧文件"
         }
-      ]
+      ],
+      "note": "Downloads 根目录 100MB+ 且 180 天未修改的大/旧文件；不递归、不碰子目录。risky，默认隐藏。",
+      "trust": {
+        "confidence": "low",
+        "sources": [
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "下载目录属于用户文件，规则只按体积/时间筛选；risky，默认隐藏，需显式确认。"
+      }
     },
     {
       "key": "system_admin",
@@ -1337,23 +1517,9 @@
           "type": "clear_dir",
           "path": "%WINDIR%/Logs/WindowsUpdate",
           "label": "Windows 更新诊断日志",
-          "skip_if_in_use": true
-        },
-        {
-          "type": "glob_files",
-          "base": "%WINDIR%/System32/winevt/Logs",
-          "pattern": "Archive-*.evtx",
-          "label": "事件日志归档",
-          "skip_if_in_use": true
-        },
-        {
-          "type": "glob_files",
-          "base": "%WINDIR%/System32/winevt/Logs",
-          "pattern": "*.evtx",
-          "older_than_days": 30,
-          "label": "Windows 事件日志(evtx，仅 30 天以上且未被服务占用)",
-          "deep_only": true,
-          "skip_if_in_use": true
+          "skip_if_in_use": true,
+          "overlap": "system_logs 的同名日志规则",
+          "why": "与 system_logs 重叠；扫描时会去重，保留旧分类兼容。"
         },
         {
           "type": "glob_files",
@@ -1397,7 +1563,9 @@
           "path": "%WINDIR%/Logs/CBS",
           "label": "CBS 组件服务日志",
           "deep_only": true,
-          "skip_if_in_use": true
+          "skip_if_in_use": true,
+          "overlap": "system_logs 的同名日志规则",
+          "why": "与 system_logs 重叠；扫描时会去重，保留旧分类兼容。"
         },
         {
           "type": "clear_dir",
@@ -1438,6 +1606,70 @@
           "deep_only": true,
           "skip_if_in_use": true
         }
+      ],
+      "note": "Windows 更新缓存、Prefetch、SystemTemp、chkdsk 残留、更新/组件日志、搜索索引、WinRE 残留、字体/遥测服务缓存；全部需管理员。事件日志已移至 forensic_logs，不再混在系统清理里。",
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "microsoft-learn",
+          "dism-plus-plus",
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "系统级缓存/日志路径有官方或上游依据；全部需管理员，事件日志已移出。"
+      }
+    },
+    {
+      "key": "forensic_logs",
+      "label": "Windows 事件日志(高风险)",
+      "risk": "risky",
+      "require_admin": true,
+      "all_excluded": true,
+      "note": "Windows 事件日志 .evtx（归档、30 天以上、超大日志）。事件日志不是缓存，删除会破坏审计/排障证据；risky、需管理员、all_excluded，仅显式 --clean forensic_logs --risky 使用。",
+      "trust": {
+        "confidence": "low",
+        "sources": [
+          "microsoft-learn",
+          "dism-plus-plus",
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "事件日志不是缓存，删除会破坏审计/排障证据；仅作为高风险显式选项保留。"
+      },
+      "targets": [
+        {
+          "type": "glob_files",
+          "base": "%WINDIR%/System32/winevt/Logs",
+          "pattern": "Archive-*.evtx",
+          "label": "Windows 事件日志归档(Archive-*.evtx)",
+          "skip_if_in_use": true,
+          "why": "归档事件日志不是缓存；删除会破坏审计/排障历史。"
+        },
+        {
+          "type": "glob_files",
+          "base": "%WINDIR%/System32/winevt/Logs",
+          "pattern": "*.evtx",
+          "older_than_days": 30,
+          "label": "30 天以上的事件日志",
+          "skip_if_in_use": true,
+          "why": "30 天以上的 .evtx 仍可能用于故障排查/审计，必须显式开启。",
+          "deep_only": true
+        },
+        {
+          "type": "glob_files",
+          "base": "%WINDIR%/System32/winevt/Logs",
+          "pattern": "*.evtx",
+          "min_size_mb": 50,
+          "older_than_days": 30,
+          "label": "30 天以上且 >50MB 的事件日志",
+          "skip_if_in_use": true,
+          "why": "只挑超大事件日志；仍是审计证据，默认不选。",
+          "overlap": "forensic_logs 的 *.evtx 全量规则；仅保留大文件优先展示"
+        }
       ]
     },
     {
@@ -1445,7 +1677,7 @@
       "label": "Windows 错误报告归档(需管理员)",
       "risk": "moderate",
       "require_admin": true,
-      "note": "ProgramData 下的 WER 报告归档、队列与临时文件；不含 WER 根目录与索引。需管理员权限。",
+      "note": "ProgramData 下的系统级 WER 报告归档/队列/临时文件；只影响错误报告，不影响系统运行。",
       "targets": [
         {
           "type": "clear_dir",
@@ -1465,14 +1697,25 @@
           "label": "系统级 WER 临时文件",
           "skip_if_in_use": true
         }
-      ]
+      ],
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "microsoft-learn",
+          "dism-plus-plus"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "WER 报告归档/队列是诊断数据；系统级路径需管理员。"
+      }
     },
     {
       "key": "system_logs",
       "label": "系统日志与诊断残留",
       "risk": "moderate",
       "require_admin": true,
-      "note": "Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 设备安装日志、传递优化（Delivery Optimization）缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限，未提权时整类跳过。⚠ 少数日志目录（如 waasmedic、USOShared\\Logs）被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过并计入「跳过」，重启后再清即可。%WINDIR%\\System32\\LogFiles 位于受保护前缀之下，已通过 ALLOWED_CLEAR_UNDER_PROTECTED 白名单**仅允许清空内容**（根目录本身仍不可删除）。",
+      "note": "Windows 自身的诊断日志与更新状态残留：DISM/CBS/waasmedic 服务日志、WMI 与安装日志、USB 安装日志、传递优化缓存、USOShared 更新编排状态。这些内容只记录诊断信息、清空后会自动重建；本分类全部目标都需要管理员权限。⚠ 少数日志目录被正在运行的系统服务占用，会通过 skip_if_in_use 自动跳过；事件日志归档已移至 forensic_logs。",
       "targets": [
         {
           "type": "clear_dir",
@@ -1640,21 +1883,44 @@
           "deep_only": true,
           "skip_if_in_use": true
         }
-      ]
+      ],
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "microsoft-learn",
+          "dism-plus-plus",
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "诊断日志可重建；需管理员，事件日志归档已移出，避免误删审计证据。"
+      }
     },
     {
       "key": "windows_old",
       "label": "旧版 Windows 残留",
       "risk": "risky",
       "require_admin": true,
-      "note": "Windows.old 是回滚到上一个 Windows 版本的唯一途径，删除不可恢复。建议优先使用「设置 → 系统 → 存储 → 临时文件 → 以前的 Windows 安装」或 cleanmgr 处理；本规则仅在你确认不再需要回滚时使用。",
+      "note": "C:\\Windows.old 功能更新残留；删除不可恢复，且会影响“回退到上一版本”。risky、需管理员，优先建议用系统设置中的存储清理。",
       "targets": [
         {
           "type": "delete_dir",
           "path": "%SYSTEMDRIVE%/Windows.old",
           "label": "Windows.old 残留（不可恢复，建议优先用 设置→系统→存储）"
         }
-      ]
+      ],
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "microsoft-learn",
+          "dism-plus-plus"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "Windows.old 是功能更新残留；删除不可恢复且影响回退，故 risky/需管理员。"
+      }
     },
     {
       "key": "dev_purge",
@@ -1680,7 +1946,19 @@
           "max_depth": 12,
           "label": "散落构建产物"
         }
-      ]
+      ],
+      "note": "当前目录下 node_modules/dist/build/target/.next/.nuxt/.output/coverage；删除后需重新安装或构建，risky。",
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "bleachbit",
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "构建产物可重建但删除后需重装/重建；risky，当前目录扫描需显式选择。"
+      }
     },
     {
       "key": "browser_privacy",
@@ -1750,13 +2028,25 @@
           "label": "Firefox 历史图标",
           "skip_if_in_use": true
         }
-      ]
+      ],
+      "note": "Cookie、History、favicons 等浏览记录；会退出登录或丢失历史，risky，默认隐藏。",
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "bleachbit",
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "Cookie/历史属于隐私数据，删除会退出登录；risky，默认隐藏。"
+      }
     },
     {
       "key": "browser_data",
       "label": "浏览器站点数据(高风险)",
       "risk": "risky",
-      "note": "BleachBit 的 Edge/Chrome 站点数据：DOM(本地)存储、表单历史、登录密码、搜索引擎、会话、站点偏好与同步数据。**删除这些会退出登录并重置站点设置，默认隐藏，请谨慎开启。** 清理前请退出对应浏览器。",
+      "note": "浏览器的 DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎与同步数据；会退出登录或丢站点状态，risky，默认隐藏。",
       "targets": [
         {
           "type": "glob_dirs",
@@ -1954,13 +2244,25 @@
           "label": "Firefox 会话",
           "skip_if_in_use": true
         }
-      ]
+      ],
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "bleachbit",
+          "mozilla-support",
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "站点数据/登录数据删除会退出登录；risky，默认隐藏。"
+      }
     },
     {
       "key": "database_compact",
       "label": "浏览器数据库压缩",
       "risk": "moderate",
-      "note": "BleachBit「整理优化数据库」：对浏览器的 History / Web Data / Login Data / Cookies / places.sqlite 等 SQLite 数据库执行 VACUUM 重写以释放碎片。**它不删除数据**，仅去掉空闲页，浏览器下次运行自动重建；所以它与「清除浏览记录/密码」是两回事，不删除用户数据；但浏览器运行时 VACUUM 可能失败，故标为 moderate、不进入 p 推荐。⚠ 本分类显示的体积是**数据库文件大小**，不是 VACUUM 实际可回收量（通常只占其中几个百分点），实际释放量以执行后实测为准。⚠ **请先完全退出对应浏览器（含系统托盘/后台进程）**，否则 SQLite 文件被浏览器进程占用、独占锁定，会报「unable to open database file」而失败——这不是错误，文件被占用时工具会安全跳过；对「删掉历史/密码/退出登录」的需求请改用高风险分类「浏览器隐私数据/站点数据」。",
+      "note": "对 History/Web Data/Login Data/Cookies/places.sqlite 执行 SQLite VACUUM 释放碎片，不删除数据；浏览器运行时可能因独占锁失败，故标 moderate。",
       "targets": [
         {
           "type": "compact_db",
@@ -2034,13 +2336,24 @@
           "pattern": "*/formhistory.sqlite",
           "label": "Firefox 表单库压缩"
         }
-      ]
+      ],
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "bleachbit",
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "VACUUM 不删除数据，但浏览器运行时可能因独占锁失败；标 moderate。"
+      }
     },
     {
       "key": "webview2_caches",
       "label": "WebView2 嵌入式浏览器缓存",
       "risk": "moderate",
-      "note": "Windows Store/UWP 应用、系统组件（如 Windows 应用、Office、照片等）内嵌的 WebView2 会把网页/GPU/着色器缓存与组件包写入各自安装目录。删除后自动重建；不含 Cookie 与登录状态等站点数据。请关闭相关应用后清理。",
+      "note": "UWP/系统应用内嵌 WebView2 的图形、着色器、组件与崩溃转储缓存；可重建，不碰应用数据。",
       "targets": [
         {
           "type": "glob_dirs",
@@ -2107,14 +2420,25 @@
           "skip_if_in_use": true
         }
       ],
-      "partial_if_in_use": true
+      "partial_if_in_use": true,
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "microsoft-learn",
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "WebView2 图形/组件缓存可重建；不触碰应用数据。"
+      }
     },
     {
       "key": "hidden_installer_backups",
       "label": "隐蔽的安装包/升级残留",
       "risk": "moderate",
       "require_admin": true,
-      "note": "仅保留 Windows 大版本升级残留（$Windows.~BT / $Windows.~WS）。⚠ 已移除 MSI Package Cache 与 WinSxS 子目录：Package Cache 删除会破坏软件的修复/卸载（不可恢复），WinSxS 只能由 DISM 处理（DISM /Online /Cleanup-Image /StartComponentCleanup），本工具不再触碰它们。",
+      "note": "$Windows.~BT / $Windows.~WS 升级残留；需管理员，删除后无法用系统回退，建议先确认。",
       "targets": [
         {
           "type": "clear_dir",
@@ -2128,14 +2452,25 @@
           "label": "Windows 更新服务残留(Windows.~WS)",
           "skip_if_in_use": true
         }
-      ]
+      ],
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "microsoft-learn",
+          "dism-plus-plus"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "升级残留需管理员；删除后影响系统回退，故保持 moderate。"
+      }
     },
     {
       "key": "recycle_and_diagnostics",
       "label": "回收站与诊断日志(ETL)",
       "risk": "moderate",
       "require_admin": true,
-      "note": "ETL 诊断跟踪日志与 WinSAT 性能评估缓存（可能高达数 GB）。⚠ 回收站不再用「删文件」方式处理：$Recycle.Bin 属受保护路径，且逐目录删除无法正确处理其它用户/多分区回收站，请用 --clean recycle_bin 走系统 API 清空。",
+      "note": "ETL 诊断跟踪日志、WinSAT 性能评估缓存；需管理员，不碰回收站里的用户文件。",
       "targets": [
         {
           "type": "clear_dir",
@@ -2156,25 +2491,29 @@
           "label": "WinSAT 性能评估缓存",
           "skip_if_in_use": true
         }
-      ]
+      ],
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "microsoft-learn",
+          "dism-plus-plus"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "ETL/WinSAT 为诊断数据；需管理员，不触碰回收站用户文件。"
+      }
     },
     {
       "key": "cloud_app_hidden",
       "label": "云盘与商店应用缓存",
       "risk": "safe",
-      "note": "OneDrive 本地缓存、Windows Store 应用临时文件。删除后云盘会重新同步，商店应用会自动重建。",
+      "note": "OneDrive 本地缓存、Windows Store 应用状态、UWP AC/Temp/INetCache。FileCoAuth 需重新登录，已移至 cloud_reauth。",
       "targets": [
         {
           "type": "clear_dir",
           "path": "%LOCALAPPDATA%/OneDrive/cache",
           "label": "OneDrive 本地缓存",
-          "skip_if_in_use": true
-        },
-        {
-          "type": "clear_dir",
-          "path": "%LOCALAPPDATA%/OneDrive/FileCoAuth",
-          "label": "OneDrive 文件授权缓存（清空后需重新登录 OneDrive）",
-          "deep_only": true,
           "skip_if_in_use": true
         },
         {
@@ -2202,13 +2541,51 @@
           "deep_only": true,
           "skip_if_in_use": true
         }
+      ],
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "microsoft-learn",
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "OneDrive/Store/UWP 缓存可重建；FileCoAuth 因需重登已单独隔离。"
+      }
+    },
+    {
+      "key": "cloud_reauth",
+      "label": "OneDrive 重新授权缓存",
+      "risk": "moderate",
+      "all_excluded": true,
+      "note": "OneDrive FileCoAuth 授权缓存；清空后需要重新登录 OneDrive，不属于可无感重建的缓存；moderate、all_excluded。",
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "microsoft-learn",
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "FileCoAuth 清空后需重新登录 OneDrive，不能当作无感缓存；all_excluded。"
+      },
+      "targets": [
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/OneDrive/FileCoAuth",
+          "label": "OneDrive 文件授权缓存（清空后需重新登录 OneDrive）",
+          "skip_if_in_use": true,
+          "why": "清空后 OneDrive 需要重新登录，不能当作无感缓存。"
+        }
       ]
     },
     {
       "key": "java_rdp_legacy",
       "label": "Java/远程桌面缓存",
       "risk": "safe",
-      "note": "Java部署缓存、远程桌面位图缓存。系统字体缓存已移至 system_admin（需管理员）。这些目录极其隐蔽，普通用户从不清理。v0.9.10：原本挂在 safe 下的「文档\\Remote Desktop\\Cache」已拆到独立分类 rdp_legacy_cache（moderate），safe 分类不再触碰用户文档目录。",
+      "note": "Java 部署缓存、远程桌面位图缓存；可重建，不碰 Java 项目与 RDP 凭据。",
       "targets": [
         {
           "type": "clear_dir",
@@ -2223,13 +2600,23 @@
           "skip_if_in_use": true
         }
       ],
-      "partial_if_in_use": true
+      "partial_if_in_use": true,
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "Java/RDP 缓存可重建；不触碰项目文件与凭据。"
+      }
     },
     {
       "key": "rdp_legacy_cache",
       "label": "远程桌面旧版缓存(用户文档)",
       "risk": "moderate",
-      "note": "v0.9.10 从 java_rdp_legacy 拆出：该目录位于「文档」之下，虽然 Windows 只把它当剪贴板/位图缓存、Windows 自身也有清理入口，但它物理上处于用户文档目录内（历史上也曾同步过内容到 OneDrive）。因此不再放在 risk=safe（会进 --all）里，改为独立 moderate 分类，由用户显式选择。",
+      "note": "文档目录下 Remote Desktop\\Cache 的剪贴板/位图缓存；可重建，但位于用户文档内，all_excluded，需显式选择。",
       "targets": [
         {
           "type": "clear_dir",
@@ -2238,13 +2625,24 @@
           "skip_if_in_use": true
         }
       ],
-      "all_excluded": true
+      "all_excluded": true,
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "microsoft-learn",
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "RDP 位图缓存可重建，但位于用户文档内；all_excluded，需显式选择。"
+      }
     },
     {
       "key": "crash_telemetry",
       "label": "崩溃上报与遥测数据",
       "risk": "safe",
-      "note": "Windows 用户级错误报告(WER)队列/归档与临时转储；系统级 WER 与遥测服务存储见 system_wer / system_admin（需管理员）。",
+      "note": "用户级 WER 错误报告、队列与临时转储；只影响错误报告，不影响用户文件。",
       "targets": [
         {
           "type": "clear_dir",
@@ -2266,29 +2664,31 @@
           "skip_if_in_use": true
         }
       ],
-      "partial_if_in_use": true
+      "partial_if_in_use": true,
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "microsoft-learn",
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "WER 报告/转储只影响错误诊断；用户级路径，不含系统级日志。"
+      }
     },
     {
       "key": "extreme_stealth",
       "label": "变态级隐蔽缓存(系统账户/下载中断/媒体应用)",
       "risk": "moderate",
       "require_admin": true,
-      "note": "Steam/Epic 中断下载残留、国内主流音视频客户端缓存、CBS/事件日志归档大文件。⚠ 已移除 %WINDIR%/System32/config/systemprofile 下的 SYSTEM 账户缓存（位于受保护路径且需 SYSTEM 权限，请改用系统自带磁盘清理）。请先停止进行中的下载任务后再执行。",
+      "note": "CBS 历史日志、Steam/Epic 下载中断残留、国内音视频客户端缓存；事件日志已移至 forensic_logs。请先停止进行中的下载。",
       "targets": [
         {
           "type": "glob_files",
           "base": "%WINDIR%/Logs/CBS",
           "pattern": "CbsPersist*.log",
           "label": "CBS组件服务历史日志(可超大)",
-          "skip_if_in_use": true
-        },
-        {
-          "type": "glob_files",
-          "base": "%WINDIR%/System32/winevt/Logs",
-          "pattern": "*.evtx",
-          "min_size_mb": 50,
-          "older_than_days": 30,
-          "label": "超30天的大体积事件日志(>50MB)",
           "skip_if_in_use": true
         },
         {
@@ -2350,7 +2750,9 @@
           "path": "%APPDATA%/Tencent/WeChat/Logs",
           "label": "微信日志(Logs)",
           "deep_only": true,
-          "skip_if_in_use": true
+          "skip_if_in_use": true,
+          "overlap": "wechat_cache 的微信 3.x 日志规则",
+          "why": "与 wechat_cache 重叠；扫描时会去重，保留是为了兼容旧分类选择。"
         },
         {
           "type": "clear_dir",
@@ -2372,7 +2774,18 @@
           "label": "Epic生成缓存(Generated/Cache)",
           "skip_if_in_use": true
         }
-      ]
+      ],
+      "trust": {
+        "confidence": "low",
+        "sources": [
+          "local-observation",
+          "dism-plus-plus"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "部分路径来自实机观察/上游规则，覆盖较深；事件日志已移至 forensic_logs，保留谨慎标记。"
+      }
     },
     {
       "key": "broken_shortcuts",
@@ -2407,7 +2820,18 @@
           "pattern": "*.lnk",
           "label": "快速启动栏失效快捷方式"
         }
-      ]
+      ],
+      "note": "开始菜单/桌面/快速启动中目标已不存在的 .lnk；离线盘/移动盘/网络共享/URL/系统命名空间不动，Startup 默认排除。",
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "只清理目标确实不存在的 .lnk；离线盘/网络共享/系统命名空间有明确排除。"
+      }
     },
     {
       "key": "usage_traces",
@@ -2439,7 +2863,64 @@
           "label": "PowerShell 命令历史",
           "skip_if_in_use": true
         }
-      ]
+      ],
+      "note": "最近文档、跳转列表、PowerShell PSReadLine 历史；清空后系统重建，但属于使用痕迹，all_excluded，需显式选择。",
+      "trust": {
+        "confidence": "medium",
+        "sources": [
+          "microsoft-learn",
+          "local-observation"
+        ],
+        "reviewed_at": "2026-12-10",
+        "verification": "static-audit",
+        "scope": "Windows 10/11",
+        "rationale": "最近文档/跳转列表/PSReadLine 属于使用痕迹；all_excluded，避免被 --all 隐式清理。"
+      },
+      "all_excluded": true
     }
-  ]
+  ],
+  "sources": {
+    "local-observation": {
+      "name": "项目历史中的 Windows 实机观察",
+      "url": "",
+      "kind": "local-observation",
+      "note": "规则最初来自开发机的 Windows 10/11 实测；v0.9.21 在 Linux 上只做静态审计，未复验 Windows 路径。"
+    },
+    "bleachbit": {
+      "name": "BleachBit cleaners",
+      "url": "https://github.com/bleachbit/bleachbit",
+      "kind": "upstream-rule",
+      "note": "浏览器缓存、站点数据与数据库压缩规则的参考来源。"
+    },
+    "dism-plus-plus": {
+      "name": "Dism++ 空间回收规则",
+      "url": "https://github.com/Chuyu-Team/Dism-Multi-language",
+      "kind": "upstream-rule",
+      "note": "Windows 更新缓存、日志、WinSxS/组件缓存等系统清理规则的参考来源。"
+    },
+    "microsoft-learn": {
+      "name": "Microsoft Learn Windows 文档",
+      "url": "https://learn.microsoft.com/windows/",
+      "kind": "vendor-doc",
+      "note": "Windows 系统目录、事件日志、WER、Prefetch 等官方路径说明。"
+    },
+    "mozilla-support": {
+      "name": "Mozilla Support：Firefox 配置与缓存位置",
+      "url": "https://support.mozilla.org/",
+      "kind": "vendor-doc",
+      "note": "Firefox 的 cache2 位于 Local 配置目录，不是 Roaming 主配置目录。"
+    },
+    "opera-support": {
+      "name": "Opera 官方论坛：缓存目录",
+      "url": "https://forums.opera.com/topic/10900/cache-folder-for-o30/1",
+      "kind": "vendor-doc",
+      "note": "Opera 的 Cache 位于 %LOCALAPPDATA%\\Opera Software\\Opera Stable。"
+    },
+    "zoom-support": {
+      "name": "Zoom Support：清除缓存与 Cookie",
+      "url": "https://support.zoom.com/hc/en/article?id=zm_kb&sysparm_article=KB0079998",
+      "kind": "vendor-doc",
+      "note": "Zoom 官方建议清理 %APPDATA%\\Zoom\\data 下的缓存数据。"
+    }
+  }
 }

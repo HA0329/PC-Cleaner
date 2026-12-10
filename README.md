@@ -1,8 +1,8 @@
 # 🧹 PC Junk Cleaner
 
 > **Windows-only** 的个人电脑安全垃圾清理工具：先扫描、再确认，默认进回收站，可撤销。
-> 当前版本 **0.9.20**（版本记录见 [CHANGELOG.md](CHANGELOG.md)）；内置 **34 个分类、300 条内置规则**
-> （34 分类 300 目标），其中 36 条深度规则。
+> 当前版本 **0.9.21**（版本记录见 [CHANGELOG.md](CHANGELOG.md)）；内置 **36 个分类、300 条内置规则**
+> （36 分类 300 目标），其中 35 条深度规则。
 
 ```powershell
 python -m pc_cleaner --list      # 只扫描，不删任何东西
@@ -41,6 +41,7 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 - **二次防御**：受保护路径黑名单、删除前再检查、符号链接/junction 跳过、回收站失败默认保留原文件。
 - **只读体检**：`--health` 16 项系统健康信号；`--checkup` 清理前准备检查；均不改系统设置。
 - **自动化友好**：固定退出码 + JSON 信封；`--mcp` 默认只读，写能力需显式开启。
+- **规则可信度**：36 分类 / 300 目标带来源、置信度与风险理由；`--validate-rules` 输出摘要，完整清单见 [docs/rules-audit.md](docs/rules-audit.md)。
 - **工程质量**：`ruff` + `mypy` 进入 CI；测试见下方。
 
 > 注册表只做 `--registry-scan` 只读报告，**不提供删除入口**：删注册表不释放磁盘空间，误删风险高。
@@ -48,14 +49,14 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 
 ---
 
-## 🗂 内置清理分类（34 个）
+## 🗂 内置清理分类（36 个）
 
 | 分类 | 风险 | 清理内容 |
 | --- | --- | --- |
-| `system_temp` | 🟢 | 用户/系统 Temp、缩略图/图标缓存、错误报告、转储、最近文档 |
+| `system_temp` | 🟢 | 用户 Temp、CrashDumps、缩略图/图标、WebCache、WER、字体缓存；最近文档已移至 `usage_traces` |
 | `gpu_caches` | 🟢 | NVIDIA/AMD/Intel 着色器缓存、D3DSCache（可重建） |
 | `nvidia_app_cache` | 🟢 | NVIDIA App / Overlay 界面与组件缓存 |
-| `web_cache` | 🟢 | Edge/Chrome/Firefox/Brave/Vivaldi/Opera 等浏览器缓存 |
+| `web_cache` | 🟢 | Edge/Chrome/Firefox/Brave/Vivaldi/Opera 等浏览器缓存（Firefox/Opera 已按 Local 路径修正） |
 | `wechat_cache` | 🟢 | 微信 4.x 运行缓存、插件、小程序容器、日志（不碰聊天数据） |
 | `office_caches` | 🟢 | Office 同步/智能查找缓存、WPS 缓存 |
 | `media_caches` | 🟢 | Adobe Premiere / After Effects 媒体缓存 |
@@ -63,12 +64,13 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 | `game_caches` | 🟡 | Steam/Epic/Battle.net/GOG/Riot 缓存与日志 |
 | `game_runtime_cache` | 🟡 | 无畏契约、三角洲行动、Unreal、CS:GO 运行时缓存 |
 | `live_stream_cache` | 🟡 | 抖音直播伴侣、完美世界竞技平台 |
-| `dev_caches` | 🟡 | pnpm/npm/pip/uv/yarn/Go/cargo/NuGet/Gradle/Maven、`__pycache__`、IDE 日志 |
+| `dev_caches` | 🟡 | pnpm/npm/pip/uv/yarn/Go/cargo/NuGet/Gradle/Maven、`__pycache__`、IDE 日志；不随 `--all` |
 | `downloads_temp` | 🟡 | Downloads 根目录 30 天未修改的未完成下载残片（随 `--all`） |
 | `downloads_installers` | 🟡 | Downloads 根目录 90/180 天未修改的安装包/镜像/压缩包（需单独选） |
 | `downloads_extracted` | 🟡 | 仅当 `foo.zip` 旁存在 `foo/` 时清压缩包（需单独选） |
 | `downloads` | 🔴 | Downloads 中 100MB+ 且 180 天未修改的大/旧文件（默认隐藏） |
-| `system_admin` | 🟡 | Windows 更新缓存、Prefetch、SystemTemp、chkdsk 残留等（需管理员） |
+| `system_admin` | 🟡 | Windows 更新缓存、Prefetch、SystemTemp、chkdsk 残留、更新/组件日志、搜索索引、WinRE 残留等（需管理员） |
+| `forensic_logs` | 🔴 | Windows 事件日志 `.evtx`（归档/30 天以上/超大）；删除会破坏审计证据，默认不选 |
 | `system_wer` | 🟡 | ProgramData WER 归档/队列/Temp（需管理员） |
 | `system_logs` | 🟡 | DISM/CBS/waasmedic 日志、`System32\LogFiles`、传递优化缓存（需管理员） |
 | `windows_old` | 🔴 | `C:\Windows.old`（默认隐藏，需管理员） |
@@ -79,16 +81,18 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 | `webview2_caches` | 🟡 | UWP/系统应用内嵌 WebView2 的图形/着色器/组件缓存 |
 | `hidden_installer_backups` | 🟡 | `$Windows.~BT` / `~WS` 升级残留（需管理员） |
 | `recycle_and_diagnostics` | 🟡 | ETL 诊断日志、WinSAT 缓存（需管理员） |
-| `cloud_app_hidden` | 🟢 | OneDrive 本地缓存、Windows Store 应用临时文件 |
-| `java_rdp_legacy` | 🟢 | Java 部署缓存、远程桌面位图缓存（系统字体缓存见 `system_admin`） |
+| `cloud_app_hidden` | 🟢 | OneDrive 本地缓存、Windows Store 应用状态、UWP 临时文件 |
+| `cloud_reauth` | 🟡 | OneDrive `FileCoAuth` 授权缓存；清空后需重新登录，不随 `--all` |
+| `java_rdp_legacy` | 🟢 | Java 部署缓存、远程桌面位图缓存 |
 | `rdp_legacy_cache` | 🟡 | 文档目录下远程桌面旧版剪贴板/位图缓存（不随 `--all`） |
 | `crash_telemetry` | 🟢 | 用户级 WER 错误报告、临时转储（系统级见 `system_wer` / `system_admin`） |
-| `extreme_stealth` | 🟡 | CBS 历史日志、大体积事件日志、Steam/Epic 下载残留、音视频缓存 |
+| `extreme_stealth` | 🟡 | CBS 历史日志、Steam/Epic 下载残留、音视频缓存（需管理员） |
 | `broken_shortcuts` | 🔴 | 开始菜单/桌面/快速启动中的失效快捷方式（离线盘、网络共享、URL 不动） |
-| `usage_traces` | 🟡 | 最近文档、跳转列表、PowerShell 命令历史（不删用户文件） |
+| `usage_traces` | 🟡 | 最近文档、跳转列表、PowerShell 命令历史（不随 `--all`） |
 
 `recycle_bin` 不在 `rules.json` 中，是引擎特殊项：用 `--clean recycle_bin`、菜单 `r`，
-或配置 `all_includes_recycle_bin` 让 `--all` 带上它。
+或配置 `all_includes_recycle_bin` 让 `--all` 带上它。完整证据、置信度与 300 条目标明细见
+[docs/rules-audit.md](docs/rules-audit.md)。
 
 ---
 
@@ -103,6 +107,7 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 5. **不碰链接**：不跟随符号链接/junction，也拒绝删除链接自身。
 6. **如实上报**：回收站字节只算 `recycled`，不冒充 `freed`；失败/占用/扫描后消失分别计数。
 7. **审计留痕**：清理写入 `history.json` 与 `audit.log`，Ctrl+C 也会落盘。
+8. **事件日志不混入普通清理**：`.evtx` 只在 `forensic_logs`（risky + 管理员 + 不随 `--all`）中提供，默认绝不选中。
 
 微信聊天数据在数据目录（如 `D:\WeixinShuju`），本工具只清 `%APPDATA%\Tencent\xwechat`
 下的运行缓存；数据目录很大时请用微信「设置 → 存储空间」。
@@ -116,7 +121,7 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 | `--list` / `-l` | 只扫描，列出分类占用、磁盘可用、回收站占用 |
 | `--deep` / `-D` | 深度扫描：启用 `deep_only` 规则，遍历深度至少 50（除非显式 `--max-depth`） |
 | `--clean 分类` | 清理指定分类，逗号分隔；拼错返回退出码 1 |
-| `--all` / `--exclude` | 全部非高风险分类 / 排除指定分类 |
+| `--all` / `--exclude` | 全部非高风险分类（`all_excluded` 分类除外）/ 排除指定分类 |
 | `--dry-run` | 只预览，不删除 |
 | `--recycle` / `--permanent` | 回收站（默认）/ 永久删除（危险，需授权） |
 | `--risky` | 显示高风险分类，并授权危险操作 |
@@ -129,7 +134,7 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 | `--json` / `--json-schema` | JSON 输出 / JSON Schema |
 | `--mcp` / `--mcp-allow-delete` | MCP 服务端（默认只读）/ 放开写能力 |
 | `--show-config` / `--export-config` / `--import-config` | 配置查看与导入导出 |
-| `--show-rules` / `--validate-rules` / `--audit-rules` | 展示规则 / 校验 / 本机存活性审计 |
+| `--show-rules` / `--validate-rules` / `--audit-rules` | 展示规则 / 校验（含可信度摘要）/ 本机存活性审计 |
 | `--admin` | UAC 提权重启（系统分类需要） |
 
 **菜单键**：`p` 推荐 · 编号（支持 `1,3-5`）· `all` · `r` 回收站 · `d` 详情 · `t` 树形 ·
@@ -200,7 +205,7 @@ python -m pc_cleaner --mcp --mcp-allow-delete    # 额外暴露 delete/undo
 ```
 pc_cleaner/   # cli、menu、scanner、engine、rules、lnk、registry、health、mcp、history...
 docs/         # json-contract.md、mcp.md、changelog-archive.md
-tests/                     # 452 个单元测试
+tests/                     # 461 个单元测试
 ```
 
 ---
@@ -211,7 +216,7 @@ tests/                     # 452 个单元测试
 pip install -e ".[dev]"
 python -m ruff check pc_cleaner tests   # 未使用导入 / 导入顺序 / 常见 bug
 python -m mypy                         # win32 平台，含未注解函数
-pytest        # 452 passed（Windows；须在项目根目录运行）
+pytest        # 461 passed（Windows；须在项目根目录运行）
 pytest --cov=pc_cleaner --cov-report=term-missing   # 覆盖率（Windows CI 会上传 coverage.xml）
 ```
 

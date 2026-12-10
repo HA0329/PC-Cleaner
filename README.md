@@ -1,7 +1,7 @@
 # 🧹 PC Junk Cleaner
 
 > **Windows-only** 的个人电脑安全垃圾清理工具：先扫描、再确认，默认进回收站，可撤销。
-> 当前版本 **0.9.23**（版本记录见 [CHANGELOG.md](CHANGELOG.md)）；内置 **39 个分类、370 条内置规则**
+> 当前版本 **0.9.24**（版本记录见 [CHANGELOG.md](CHANGELOG.md)）；内置 **39 个分类、370 条内置规则**
 > （39 分类 370 目标），其中 35 条深度规则。
 
 ```powershell
@@ -43,6 +43,7 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 - **自动化友好**：固定退出码 + JSON 信封；`--mcp` 默认只读，写能力需显式开启。
 - **规则可信度**：39 分类 / 370 目标带来源、置信度与风险理由；`--validate-rules` 输出摘要，完整清单见 [docs/rules-audit.md](docs/rules-audit.md)。
 - **分组视图**：汇总表按系统/软件/开发/下载/痕迹/快捷方式/高级折叠 39 个分类，窄终端不折行。
+- **逐项目标选择**：`o <分类编号>` 只清该分类下的部分目标；选择后显示已选分类/目标/可释放空间。
 - **工程质量**：`ruff` + `mypy` 进入 CI；测试见下方。
 
 > 注册表只做 `--registry-scan` 只读报告，**不提供删除入口**：删注册表不释放磁盘空间，误删风险高。
@@ -211,7 +212,7 @@ python -m pc_cleaner --mcp --mcp-allow-delete    # 额外暴露 delete/undo
 ```
 pc_cleaner/   # cli、menu、scanner、engine、rules、lnk、registry、health、mcp、history...
 docs/         # json-contract.md、mcp.md、changelog-archive.md
-tests/                     # 468 个单元测试
+tests/                     # 471 个单元测试
 ```
 
 ---
@@ -222,7 +223,7 @@ tests/                     # 468 个单元测试
 pip install -e ".[dev]"
 python -m ruff check pc_cleaner tests   # 未使用导入 / 导入顺序 / 常见 bug
 python -m mypy                         # win32 平台，含未注解函数
-pytest        # 468 passed（Windows；须在项目根目录运行）
+pytest        # 471 passed（Windows；须在项目根目录运行）
 pytest --cov=pc_cleaner --cov-report=term-missing   # 覆盖率（Windows CI 会上传 coverage.xml）
 ```
 

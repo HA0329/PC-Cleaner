@@ -20,6 +20,7 @@ import shutil
 import sys
 import textwrap
 import time
+from dataclasses import replace
 from typing import Any
 
 from . import __version__
@@ -301,11 +302,21 @@ def _print_recommended_overview(
 # ===========================================================================
 # 预览 / 展示
 # ===========================================================================
+def _target_risk_mark(risk: str) -> str:
+    """目标行的风险后缀；分类风险作为默认，目标级 ``risk`` 可覆盖。"""
+    if risk == "risky":
+        return red("  [高风险]")
+    if risk == "moderate":
+        return yellow("  [谨慎]")
+    return ""
+
+
 def _preview_targets(
     targets: list[Any],
     max_lines: int = 12,
     sort_by: str = "size_desc",
     compact: bool = False,
+    category_risk: str = "",
 ) -> None:
     """预览一组目标，支持排序和完整展示。
 
@@ -333,10 +344,11 @@ def _preview_targets(
     hidden = len(ordered) - len(shown)
 
     for i, t in enumerate(shown, start=1):
+        risk_mark = "" if compact else _target_risk_mark(t.risk or category_risk)
         if compact:
             _echo(f"    {cyan(str(i).rjust(4))}. {t.kind_icon} {truncate_path(str(t.path), 60)}  {green(t.display_size)}")
         else:
-            _echo(f"    {cyan(str(i).rjust(4))}. {t.describe_compact()}")
+            _echo(f"    {cyan(str(i).rjust(4))}. {t.describe_compact()}{risk_mark}")
 
     if hidden > 0:
         _echo(f"    {dim(f'      ... 以及另外 {hidden} 项')}")
@@ -694,6 +706,21 @@ def _print_env_adaptation(env: dict[str, Any] | None = None) -> None:
         _echo("")
 
 
+def _print_selected_totals(selected: list[CategoryResult]) -> None:
+    """选择后的“已选 / 总量”反馈，对应火绒的“已选中 X / 共发现 Y”。"""
+    if not selected:
+        _echo(dim("  当前未选择任何分类。"))
+        return
+    total_targets = sum(len(r.targets) for r in selected)
+    total_bytes = sum(r.liberatable for r in selected)
+    _echo(
+        bold(
+            f"  已选 {len(selected)} 个分类 / {total_targets} 个目标 / "
+            f"可释放 {format_size(total_bytes)}"
+        )
+    )
+
+
 def _print_detail_for_category(res: CategoryResult, sort_by: str = "size_desc") -> None:
     """打印单个分类的详细目标列表。"""
     _echo("")
@@ -718,7 +745,13 @@ def _print_detail_for_category(res: CategoryResult, sort_by: str = "size_desc") 
         _print_category_note(res.note)
     _echo(dim(f"    {'─' * 70}"))
 
-    _preview_targets(res.targets, max_lines=0, sort_by=sort_by, compact=False)
+    _preview_targets(
+        res.targets,
+        max_lines=0,
+        sort_by=sort_by,
+        compact=False,
+        category_risk=res.risk,
+    )
 
 
 # ===========================================================================
@@ -773,6 +806,23 @@ def _parse_selection(raw: str, n: int) -> dict[str, Any]:
         out["indexes"] = set()
         out["recycle"] = False
     return out
+
+
+def _subset_category(
+    res: CategoryResult, raw: str, sort_by: str = "size_desc"
+) -> CategoryResult | None:
+    """按目标编号复制一个分类；``0``/空输入返回 None，``all`` 保留全部。"""
+    ordered = res.sorted_targets(sort_by)
+    parsed = _parse_selection(raw, len(ordered))
+    if parsed["all"]:
+        chosen = ordered
+    elif parsed["indexes"]:
+        chosen = [ordered[i - 1] for i in sorted(parsed["indexes"])]
+    else:
+        return None
+    if not chosen:
+        return None
+    return replace(res, targets=chosen)
 
 
 def selectable_rows(results: list[CategoryResult]) -> list[int]:
@@ -896,7 +946,12 @@ def _run_clean_flow(
         _echo(bold("将删除以下内容（预览）："))
         for res, fl in per_category:
             _echo(f"  【{res.label}】")
-            _preview_targets(fl, max_lines=max_lines, sort_by=sort_by)
+            _preview_targets(
+                fl,
+                max_lines=max_lines,
+                sort_by=sort_by,
+                category_risk=res.risk,
+            )
 
     if empty_bin and not dry_run:
         bin_sz = recycle_bin_size() if sys.platform == "win32" else 0
@@ -1225,7 +1280,7 @@ def _interactive(
         while True:
             try:
                 choice = input(
-                    "请选择（编号/p/all/r/h，更多按 h）: "
+                    "请选择（编号/p/all/r/o/h，更多按 h）: "
                     if n else "请选择（p/all/r/h）: "
                 ).strip()
             except (EOFError, KeyboardInterrupt):
@@ -1249,12 +1304,13 @@ def _interactive(
                 _print_menu_status(mode, show_risky, scan_depth, workers, deep, bin_size)
                 _echo(dim("  操作: "))
                 _echo(dim("    编号 如 1,3-5   选择要清理的分类（逗号/区间分隔，可多选）"))
+                _echo(dim("    o <编号>        只清理该分类下的部分目标（逐项目标勾选）"))
                 _echo(dim("    all / a         选中所有非高风险分类（不含回收站和下载类等单独确认项）"))
                 _echo(dim("    r               连回收站一起清空（不可恢复）"))
                 _echo(dim("    p               一键推荐清理（安全项 + 常用缓存）"))
                 _echo(dim("    D（大写）       切换深度模式并重新扫描（含 Office/Adobe/开发缓存）"))
                 _echo(dim("    e               以管理员身份重启（UAC，系统分类需要）"))
-                _echo(dim("    0               清空当前选择"))
+                _echo(dim("    0               清空当前选择（之后可按 p 恢复推荐）"))
                 _echo(dim("    d <编号>        查看该分类的详细目标列表（d 不带编号=全部）"))
                 _echo(dim("    t <编号>        以树形视图展示"))
                 _echo(dim("    s <方式>        切换排序：size_desc/size_asc/name_asc/name_desc/count_desc"))
@@ -1386,6 +1442,32 @@ def _interactive(
                 refresh_requested = True
                 break
 
+            # o <编号>：只清理该分类下的部分目标（火绒式逐项选择）
+            if action in ("o", "only"):
+                rest = cmd_raw[1:]
+                if len(rest) != 1 or not rest[0].isdigit():
+                    _echo(red("  用法: o <分类编号>，例如 o 3；先用 d <编号> 查看目标列表。"))
+                    continue
+                oi = int(rest[0])
+                if not 1 <= oi <= n:
+                    _echo(red("  分类编号超出范围。"))
+                    continue
+                ores = results[rows[oi - 1]]
+                _print_detail_for_category(ores, sort_by)
+                target_raw = input(
+                    "  输入要清理的目标编号（all=全部，0/回车=取消）: "
+                ).strip()
+                if not target_raw:
+                    _echo(dim("  已取消目标选择。"))
+                    continue
+                subset = _subset_category(ores, target_raw, sort_by)
+                if subset is None:
+                    _echo(dim("  未选择任何目标。"))
+                    continue
+                selected = [subset]
+                compact_preview = False
+                break
+
             # 分类选择：编号 / 区间 / all / r（回收站）
             sel = _parse_selection(choice, n)
             if sel["none"] and not sel["all"] and not sel["indexes"] and not sel["recycle"]:
@@ -1416,6 +1498,8 @@ def _interactive(
 
         if compact_preview:
             _print_recommended_overview(selected, results)
+        else:
+            _print_selected_totals(selected)
         ext_filter, min_size_bytes, older_than_secs, shred_passes = _filters_from_args(args)
         flow_result = _run_clean_flow(
             selected,

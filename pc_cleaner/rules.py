@@ -323,6 +323,11 @@ CATEGORY_META: dict[str, dict[str, Any]] = {
         "description": "ToDesk / 向日葵 / AnyDesk / TeamViewer 的日志与 trace；不碰配置、设备 ID、凭据",
         "risk": "moderate",
     },
+    "app_caches_extra": {
+        "label": "应用/游戏缓存补充",
+        "description": "Office/WPS、Adobe/设计软件、钉钉/QQ/网易云/企业微信、游戏启动器日志、测试版浏览器缓存；仅显式选择",
+        "risk": "moderate",
+    },
     "game_caches": {
         "label": "游戏平台缓存",
         "description": "Steam / Epic / Battle.net / GOG / Riot / 完美世界竞技平台缓存",
@@ -588,6 +593,65 @@ def get_enabled_category_specs(
     if enabled:
         specs = [s for s in specs if s["key"].lower() in enabled]
     return specs
+
+
+#: 面向交互界面的分组（v0.9.24，对应火绒式 5 大类 + 开发/下载/高级）
+GROUP_LABELS: dict[str, str] = {
+    "system": "系统",
+    "apps": "软件",
+    "dev": "开发",
+    "downloads": "下载",
+    "traces": "痕迹",
+    "shortcuts": "快捷方式",
+    "advanced": "高级",
+}
+
+CATEGORY_GROUPS: dict[str, str] = {
+    "system_temp": "system",
+    "gpu_caches": "system",
+    "nvidia_app_cache": "system",
+    "system_admin": "system",
+    "forensic_logs": "system",
+    "system_wer": "system",
+    "system_logs": "system",
+    "windows_old": "system",
+    "recycle_and_diagnostics": "system",
+    "crash_telemetry": "system",
+    "hidden_installer_backups": "system",
+    "web_cache": "apps",
+    "wechat_cache": "apps",
+    "office_caches": "apps",
+    "media_caches": "apps",
+    "comm_caches": "apps",
+    "game_caches": "apps",
+    "game_runtime_cache": "apps",
+    "live_stream_cache": "apps",
+    "browser_privacy": "apps",
+    "browser_data": "apps",
+    "database_compact": "apps",
+    "webview2_caches": "apps",
+    "cloud_app_hidden": "apps",
+    "cloud_reauth": "apps",
+    "java_rdp_legacy": "apps",
+    "rdp_legacy_cache": "apps",
+    "virtualization_caches": "apps",
+    "remote_desktop_caches": "apps",
+    "app_caches_extra": "apps",
+    "dev_caches": "dev",
+    "dev_purge": "dev",
+    "downloads": "downloads",
+    "downloads_temp": "downloads",
+    "downloads_installers": "downloads",
+    "downloads_extracted": "downloads",
+    "usage_traces": "traces",
+    "broken_shortcuts": "shortcuts",
+    "extreme_stealth": "advanced",
+}
+
+
+def category_group(key: str) -> str:
+    """返回分类所属的界面分组；未知分类回退到 apps。"""
+    return CATEGORY_GROUPS.get(str(key), "apps")
 
 
 def category_label(key: str) -> str:

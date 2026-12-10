@@ -1,7 +1,28 @@
 # Changelog
 
-> 本文件维护最近 6 个版本（0.9.17–0.9.22）。更早的 0.2.0–0.9.11 见
+> 本文件维护最近 6 个版本（0.9.18–0.9.23）。更早的 0.2.0–0.9.11 见
 > [docs/changelog-archive.md](docs/changelog-archive.md)。
+
+## 0.9.23 (2026-12)
+
+> 主题：**广度扩展第二批：应用/游戏缓存（+40 条）**。
+
+### 规则扩展
+
+- 新增 `app_caches_extra`（40 条，moderate + `all_excluded`，置信度 low）：
+  Office 2013/WPS/OneNote、Adobe Camera Raw/Bridge/Photoshop/Illustrator/Premiere/Media Encoder、
+  DaVinci Resolve/Blender/Autodesk、钉钉/QQ/网易云/企业微信、EA/Ubisoft/Rockstar/Minecraft/
+  Roblox/Epic/Battle.net/GOG/Riot 日志，以及 Chromium/Edge Beta/Dev/Canary、Chrome Beta/Dev/Canary 缓存。
+- 只清 Cache/Logs，不碰文档、聊天记录、游戏存档、配置；新路径先标 low，待 Windows 实机复核。
+- 目标数 330→370，分类数 38→39；deep_only 保持 35。
+- 新增 2 条测试：应用缓存批次计数/opt-in/路径边界，以及 39 个分类的界面分组覆盖。
+- 测试总数 466→468；审计文档与 README 分类表同步。
+
+### 交互
+
+- 汇总表按 `system / apps / dev / downloads / traces / shortcuts / advanced` 插入分组标题，
+  把 39 个分类折叠成火绒式的大类视图；分组来自 `rules.category_group()`。
+- 模型预留目标级 `risk` / `default_selected` 字段，供下一批逐项风险与默认勾选使用。
 
 ## 0.9.22 (2026-12)
 

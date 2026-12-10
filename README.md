@@ -1,8 +1,8 @@
 # 🧹 PC Junk Cleaner
 
 > **Windows-only** 的个人电脑安全垃圾清理工具：先扫描、再确认，默认进回收站，可撤销。
-> 当前版本 **0.9.22**（版本记录见 [CHANGELOG.md](CHANGELOG.md)）；内置 **38 个分类、330 条内置规则**
-> （38 分类 330 目标），其中 35 条深度规则。
+> 当前版本 **0.9.23**（版本记录见 [CHANGELOG.md](CHANGELOG.md)）；内置 **39 个分类、370 条内置规则**
+> （39 分类 370 目标），其中 35 条深度规则。
 
 ```powershell
 python -m pc_cleaner --list      # 只扫描，不删任何东西
@@ -41,7 +41,8 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 - **二次防御**：受保护路径黑名单、删除前再检查、符号链接/junction 跳过、回收站失败默认保留原文件。
 - **只读体检**：`--health` 16 项系统健康信号；`--checkup` 清理前准备检查；均不改系统设置。
 - **自动化友好**：固定退出码 + JSON 信封；`--mcp` 默认只读，写能力需显式开启。
-- **规则可信度**：38 分类 / 330 目标带来源、置信度与风险理由；`--validate-rules` 输出摘要，完整清单见 [docs/rules-audit.md](docs/rules-audit.md)。
+- **规则可信度**：39 分类 / 370 目标带来源、置信度与风险理由；`--validate-rules` 输出摘要，完整清单见 [docs/rules-audit.md](docs/rules-audit.md)。
+- **分组视图**：汇总表按系统/软件/开发/下载/痕迹/快捷方式/高级折叠 39 个分类，窄终端不折行。
 - **工程质量**：`ruff` + `mypy` 进入 CI；测试见下方。
 
 > 注册表只做 `--registry-scan` 只读报告，**不提供删除入口**：删注册表不释放磁盘空间，误删风险高。
@@ -49,7 +50,7 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 
 ---
 
-## 🗂 内置清理分类（38 个）
+## 🗂 内置清理分类（39 个）
 
 | 分类 | 风险 | 清理内容 |
 | --- | --- | --- |
@@ -67,6 +68,7 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 | `dev_caches` | 🟡 | pnpm/npm/pip/uv/yarn/Go/cargo/NuGet/Gradle/Maven、`__pycache__`、IDE 日志；不随 `--all` |
 | `virtualization_caches` | 🟡 | VMware/Docker Desktop/VirtualBox/WSL 日志与构建缓存；不碰 VM 磁盘、镜像/卷、vhdx；不随 `--all` |
 | `remote_desktop_caches` | 🟡 | ToDesk/向日葵/AnyDesk/TeamViewer 日志与 trace；不碰配置、设备 ID、凭据；不随 `--all` |
+| `app_caches_extra` | 🟡 | Office/WPS、Adobe/设计软件、钉钉/QQ/网易云/企业微信、游戏启动器日志、测试版浏览器缓存；不随 `--all` |
 | `downloads_temp` | 🟡 | Downloads 根目录 30 天未修改的未完成下载残片（随 `--all`） |
 | `downloads_installers` | 🟡 | Downloads 根目录 90/180 天未修改的安装包/镜像/压缩包（需单独选） |
 | `downloads_extracted` | 🟡 | 仅当 `foo.zip` 旁存在 `foo/` 时清压缩包（需单独选） |
@@ -93,7 +95,7 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 | `usage_traces` | 🟡 | 最近文档、跳转列表、PowerShell 命令历史（不随 `--all`） |
 
 `recycle_bin` 不在 `rules.json` 中，是引擎特殊项：用 `--clean recycle_bin`、菜单 `r`，
-或配置 `all_includes_recycle_bin` 让 `--all` 带上它。完整证据、置信度与 330 条目标明细见
+或配置 `all_includes_recycle_bin` 让 `--all` 带上它。完整证据、置信度与 370 条目标明细见
 [docs/rules-audit.md](docs/rules-audit.md)。
 
 ---
@@ -209,7 +211,7 @@ python -m pc_cleaner --mcp --mcp-allow-delete    # 额外暴露 delete/undo
 ```
 pc_cleaner/   # cli、menu、scanner、engine、rules、lnk、registry、health、mcp、history...
 docs/         # json-contract.md、mcp.md、changelog-archive.md
-tests/                     # 466 个单元测试
+tests/                     # 468 个单元测试
 ```
 
 ---
@@ -220,7 +222,7 @@ tests/                     # 466 个单元测试
 pip install -e ".[dev]"
 python -m ruff check pc_cleaner tests   # 未使用导入 / 导入顺序 / 常见 bug
 python -m mypy                         # win32 平台，含未注解函数
-pytest        # 466 passed（Windows；须在项目根目录运行）
+pytest        # 468 passed（Windows；须在项目根目录运行）
 pytest --cov=pc_cleaner --cov-report=term-missing   # 覆盖率（Windows CI 会上传 coverage.xml）
 ```
 

@@ -57,6 +57,7 @@ from .models import CategoryResult, Target, TargetAction, TargetKind, format_siz
 from .rules import (
     DEFAULT_SKIP_DIRNAMES,
     _expand_vars_cross_platform,  # v0.9.5：POSIX 上也展开 %VAR% 规则占位符
+    category_group,
     category_label,
     get_protected_patterns,
     is_within_clear_root,
@@ -1472,6 +1473,9 @@ def _collect_spec_targets(
             if tpath in seen:
                 continue
             seen.add(tpath)
+            # 目标级元数据：仅覆盖规则显式声明的部分，空值沿用分类。
+            t.risk = str(target_spec.get("risk") or "")
+            t.default_selected = target_spec.get("default_selected")
             collected.append(t)
     return collected
 
@@ -1508,6 +1512,7 @@ def scan_spec(
         requires_admin=spec_requires_admin(spec),
         all_excluded=bool(spec.get("all_excluded", False)),
         note=str(spec.get("note") or ""),
+        group=str(spec.get("group") or category_group(key)),
     )
 
     if on_progress:
@@ -1601,6 +1606,7 @@ def scan_all(
                         label=spec.get("label") or category_label(str(spec.get("key") or "?")),
                         risk=str(spec.get("risk") or "safe"),
                         note=str(spec.get("note") or ""),
+                        group=str(spec.get("group") or category_group(str(spec.get("key") or "?"))),
                         scanned=True,
                     )
                 slots[idx] = result
@@ -1631,6 +1637,7 @@ def scan_all(
                     label=spec.get("label") or category_label(str(spec.get("key") or "?")),
                     risk=str(spec.get("risk") or "safe"),
                     note=str(spec.get("note") or ""),
+                    group=str(spec.get("group") or category_group(str(spec.get("key") or "?"))),
                     scanned=True,
                 )
             ordered.append(result)

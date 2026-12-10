@@ -44,7 +44,7 @@ from .engine import (
 )
 from .history import append_session, make_session, record_deletion_audit
 from .models import CategoryResult, TargetKind, format_size
-from .rules import get_enabled_category_specs
+from .rules import GROUP_LABELS, get_enabled_category_specs
 from .scanner import is_admin, recycle_bin_size, scan_all
 from .service import EXIT_INTERRUPTED, EXIT_OK
 from .ui import (
@@ -452,10 +452,17 @@ def _print_summary_table(
     total_size = 0
     total_targets = 0
     total_files = 0
+    last_group = ""
 
     for i, res in enumerate(results):
         if i not in sel_set:
             continue  # 空分类 / 未扫描分类由页脚小结，不占可选项编号
+        if res.group and res.group != last_group:
+            group_label = GROUP_LABELS.get(res.group, res.group)
+            _echo(bold(f"  ├{'─' * BORDER_W}┤"))
+            _echo(bold(f"  │ {pad_cjk(group_label, ROW_W - 6)} │"))
+            _echo(bold(f"  ├{'─' * BORDER_W}┤"))
+            last_group = res.group
         k = number_of[i]
         badge = _risk_badge(res.risk)
         no_str = f"{k}."

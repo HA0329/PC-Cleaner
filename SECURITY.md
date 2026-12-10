@@ -38,6 +38,7 @@ PC-Cleaner 是一个**会删除文件**的工具，安全边界是核心设计�
 - **事件日志不作为普通垃圾**：`.evtx` 只在 `forensic_logs`（risky + 需管理员 + 不随 `--all`）中提供，默认不选；删除会破坏审计/排障证据。
 - **虚拟化/容器不碰数据**：VMware 只清日志，不碰 `.vmdk/.vmx`/快照；Docker 只清日志与 buildx 缓存，不碰镜像/容器/卷；WSL 不碰 vhdx。
 - **远控不碰身份**：ToDesk/向日葵/AnyDesk/TeamViewer 只清 Logs/trace，不碰配置、设备 ID、登录凭据。
+- **应用缓存不碰用户内容**：`app_caches_extra` 只清 Cache/Logs，不碰 Office 文档、聊天记录、游戏存档与软件配置；该分类 `all_excluded`。
 - **不做遥测、不上传数据**：工具不联网；`--health` 的查询全部是本地命令 / 注册表读取。
 
 ## 上报漏洞

@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from pc_cleaner.rules import CATEGORY_GROUPS, GROUP_LABELS
+
 ROOT = Path(__file__).resolve().parents[1]
 RULES = ROOT / "pc_cleaner" / "rules.json"
 
@@ -19,8 +21,8 @@ def _category(key: str) -> dict:
 
 def test_expansion_counts() -> None:
     data = _data()
-    assert len(data["categories"]) == 38
-    assert sum(len(c["targets"]) for c in data["categories"]) == 330
+    assert len(data["categories"]) == 39
+    assert sum(len(c["targets"]) for c in data["categories"]) == 370
 
 
 def test_new_categories_are_opt_in_and_low_confidence() -> None:
@@ -60,3 +62,20 @@ def test_context_notes_are_present_on_new_categories() -> None:
         category = _category(key)
         assert len(category["note"]) >= 20
         assert "不" in category["note"] or "只清" in category["note"]
+
+def test_extra_app_cache_batch_is_opt_in() -> None:
+    category = _category("app_caches_extra")
+    assert len(category["targets"]) == 40
+    assert category["risk"] == "moderate"
+    assert category["all_excluded"] is True
+    assert category["trust"]["confidence"] == "low"
+    labels = {t["label"] for t in category["targets"]}
+    assert "钉钉本地缓存" in labels
+    assert "Ubisoft Connect 缓存" in labels
+    assert "Chrome Canary 缓存" in labels
+
+def test_every_category_has_a_ui_group() -> None:
+    data = _data()
+    keys = {c["key"] for c in data["categories"]}
+    assert keys <= set(CATEGORY_GROUPS)
+    assert set(CATEGORY_GROUPS.values()) <= set(GROUP_LABELS)

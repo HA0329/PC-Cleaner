@@ -59,6 +59,10 @@ class Target:
     #: v0.9.13：CLEAR 目标被占用时是否只清理未锁定子项（而不是整目标跳过）。
     #: 仅对"缓存/临时目录"开启；npm ``_npx``、系统更新缓存等仍需整目标跳过。
     partial_if_in_use: bool = False
+    #: v0.9.24：目标级风险覆盖；空字符串表示沿用分类风险。
+    risk: str = ""
+    #: v0.9.24：目标级默认勾选覆盖；None 表示沿用分类默认。
+    default_selected: bool | None = None
 
     @property
     def display_size(self) -> str:
@@ -140,6 +144,8 @@ class CategoryResult:
     all_excluded: bool = False
     #: 面向用户的分类说明（来自 rules.json 的 note，v0.9.14 进入 UI）
     note: str = ""
+    #: v0.9.24：界面分组（system / apps / dev / downloads / traces / shortcuts / advanced）
+    group: str = ""
     #: 扫描耗时（秒）
     scan_duration: float = 0.0
 

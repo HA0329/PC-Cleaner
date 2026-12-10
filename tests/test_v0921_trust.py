@@ -34,20 +34,21 @@ def _by_key():
 
 def test_counts_and_trust_are_complete() -> None:
     specs = _specs()
-    assert len(specs) == 38
-    assert sum(len(s["targets"]) for s in specs) == 330
+    assert len(specs) == 39
+    assert sum(len(s["targets"]) for s in specs) == 370
     assert sum(1 for s in specs for t in s["targets"] if t.get("deep_only")) == 35
     assert validate_rules(specs) == []
     assert validate_rule_trust(specs) == []
     summary = trust_summary(specs)
-    assert summary["trusted_categories"] == 38
-    assert summary["documented_targets"] == 330
+    assert summary["trusted_categories"] == 39
+    assert summary["documented_targets"] == 370
     assert summary["low_confidence"] == [
         "downloads",
         "forensic_logs",
         "extreme_stealth",
         "virtualization_caches",
         "remote_desktop_caches",
+        "app_caches_extra",
     ]
 
 
@@ -189,8 +190,8 @@ def test_rules_audit_doc_is_current() -> None:
     doc = ROOT / "docs" / "rules-audit.md"
     assert doc.exists()
     text = doc.read_text(encoding="utf-8")
-    assert "分类 | 38" in text
-    assert "目标 | 330" in text
+    assert "分类 | 39" in text
+    assert "目标 | 370" in text
     assert "forensic_logs" in text
     proc = subprocess.run(
         [sys.executable, str(ROOT / "tools" / "audit_rules.py"), "--check"],

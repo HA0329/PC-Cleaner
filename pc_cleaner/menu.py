@@ -825,6 +825,131 @@ def _subset_category(
     return replace(res, targets=chosen)
 
 
+def _basket_selected(basket: dict[int, CategoryResult]) -> list[CategoryResult]:
+    """把逐项目标篮子按分类编号合并为可执行的分类列表。"""
+    return [basket[k] for k in sorted(basket) if basket[k].targets]
+
+
+def _basket_totals(basket: dict[int, CategoryResult]) -> tuple[int, int, int]:
+    """返回篮子的（分类数、目标数、可释放字节数）。"""
+    selected = _basket_selected(basket)
+    return (
+        len(selected),
+        sum(len(r.targets) for r in selected),
+        sum(r.liberatable for r in selected),
+    )
+
+
+def _print_target_basket(
+    results: list[CategoryResult],
+    rows: list[int],
+    basket: dict[int, CategoryResult],
+) -> None:
+    """打印跨分类逐项目标选择表；分类编号沿用汇总表编号。"""
+    _echo("")
+    _echo(bold("  逐项目标选择（跨分类勾选）"))
+    _echo(dim("  标记 编号 分类                    已选/目标      已选可释放"))
+    last_group = ""
+    for oi, idx in enumerate(rows, start=1):
+        res = results[idx]
+        group = res.group or "apps"
+        if group != last_group:
+            _echo(dim(f"  [{GROUP_LABELS.get(group, group)}]"))
+            last_group = group
+        picked = basket.get(oi)
+        count = len(picked.targets) if picked else 0
+        picked_size = format_size(picked.liberatable) if picked else "-"
+        mark = green("✓") if count else dim("·")
+        solo = yellow(" [单独]") if res.all_excluded else ""
+        _echo(
+            f"  {mark} {_risk_badge(res.risk)} {cyan(str(oi).rjust(2))}. "
+            f"{pad_cjk(res.label, 20)} {count:>3}/{len(res.targets):<3} "
+            f"{picked_size:>10}{solo}"
+        )
+    cats, targets, size = _basket_totals(basket)
+    _echo(dim("  " + "─" * 58))
+    _echo(
+        bold(f"  已选 {cats} 个分类 / {targets} 个目标 / ")
+        + green(format_size(size))
+    )
+    if not basket:
+        _echo(dim("  尚未选择目标；输入分类编号进入该分类逐项勾选。"))
+    _echo(dim("  输入分类编号进入勾选；0=清空；回车/done=完成；q=返回菜单。"))
+
+
+def _target_basket_loop(
+    results: list[CategoryResult],
+    rows: list[int],
+    sort_by: str = "size_desc",
+) -> list[CategoryResult]:
+    """跨分类逐项目标选择循环；返回已选分类子集。
+
+    ``rows`` 是汇总表中可清理分类的下标，分类编号 1..n 与汇总表一致。
+    该函数只构造 ``CategoryResult`` 子集，不执行删除；风险确认仍由
+    ``_run_clean_flow`` 负责。
+    """
+    basket: dict[int, CategoryResult] = {}
+    n = len(rows)
+    while True:
+        _print_target_basket(results, rows, basket)
+        try:
+            raw = input("  选择分类（编号/0/回车/done/q）: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            _echo(dim("  已取消逐项目标选择。"))
+            return []
+        if not raw or raw.lower() in ("done", "完成", "ok"):
+            break
+        if raw.lower() in ("q", "quit", "exit", "取消"):
+            _echo(dim("  已取消逐项目标选择。"))
+            return []
+        if raw.lower() in ("0", "none", "清空"):
+            basket.clear()
+            _echo(dim("  已清空逐项目标选择。"))
+            continue
+        if raw.lower() in ("h", "help", "?", "？"):
+            _echo(dim("  输入分类编号后，再输入该分类的目标编号（支持 1,3-5/all/0）。"))
+            _echo(dim("  0=取消该分类已选目标；回车=返回本表；q=返回主菜单。"))
+            continue
+        if not raw.isdigit():
+            _echo(red("  请输入分类编号，或输入 0/回车/q。"))
+            continue
+        oi = int(raw)
+        if not 1 <= oi <= n:
+            _echo(red(f"  分类编号超出范围（1-{n}）。"))
+            continue
+        res = results[rows[oi - 1]]
+        _print_detail_for_category(res, sort_by)
+        existing = basket.get(oi)
+        if existing:
+            _echo(yellow(f"  该分类当前已选 {len(existing.targets)} 个目标；重新选择会覆盖。"))
+        try:
+            target_raw = input(
+                "  输入目标编号（all=该分类全部，0=取消该分类，回车=返回）: "
+            ).strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            _echo(dim("  已取消逐项目标选择。"))
+            return []
+        if not target_raw:
+            continue
+        if target_raw.lower() in ("0", "none"):
+            basket.pop(oi, None)
+            _echo(dim(f"  已取消 {res.label} 的目标选择。"))
+            continue
+        subset = _subset_category(res, target_raw, sort_by)
+        if subset is None:
+            _echo(red("  未识别到有效目标编号，当前选择未改变。"))
+            continue
+        basket[oi] = subset
+        _echo(green(f"  已选 {res.label}: {len(subset.targets)}/{len(res.targets)} 个目标，"
+                    f"可释放 {format_size(subset.liberatable)}"))
+    selected = _basket_selected(basket)
+    if not selected:
+        _echo(dim("  未选择任何目标。"))
+    return selected
+
+
 def selectable_rows(results: list[CategoryResult]) -> list[int]:
     """返回「有内容可选」的分类在 results 中的下标（0-based），按原顺序。
 
@@ -1304,7 +1429,8 @@ def _interactive(
                 _print_menu_status(mode, show_risky, scan_depth, workers, deep, bin_size)
                 _echo(dim("  操作: "))
                 _echo(dim("    编号 如 1,3-5   选择要清理的分类（逗号/区间分隔，可多选）"))
-                _echo(dim("    o <编号>        只清理该分类下的部分目标（逐项目标勾选）"))
+                _echo(dim("    o               跨分类逐项目标勾选（0 清空，回车完成）"))
+                _echo(dim("    o <编号>        只处理指定分类下的部分目标"))
                 _echo(dim("    all / a         选中所有非高风险分类（不含回收站和下载类等单独确认项）"))
                 _echo(dim("    r               连回收站一起清空（不可恢复）"))
                 _echo(dim("    p               一键推荐清理（安全项 + 常用缓存）"))
@@ -1442,11 +1568,20 @@ def _interactive(
                 refresh_requested = True
                 break
 
-            # o <编号>：只清理该分类下的部分目标（火绒式逐项选择）
+            # o / o <编号>：跨分类逐项目标选择；带编号时只处理该分类
             if action in ("o", "only"):
                 rest = cmd_raw[1:]
+                if not rest:
+                    if n == 0:
+                        _echo(yellow("  当前没有可选的分类。"))
+                        continue
+                    selected = _target_basket_loop(results, rows, sort_by)
+                    if not selected:
+                        continue
+                    compact_preview = False
+                    break
                 if len(rest) != 1 or not rest[0].isdigit():
-                    _echo(red("  用法: o <分类编号>，例如 o 3；先用 d <编号> 查看目标列表。"))
+                    _echo(red("  用法: o 进入跨分类逐项目标选择，或 o <分类编号> 只处理该分类。"))
                     continue
                 oi = int(rest[0])
                 if not 1 <= oi <= n:

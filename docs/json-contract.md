@@ -1,4 +1,4 @@
-# JSON 契约（v0.9.25 / schema_version = 1）
+# JSON 契约（v0.9.26 / schema_version = 1）
 
 面向脚本与 AI Agent 的稳定输出契约。**字段只增不减**；破坏性变更必须提升
 `schema_version`。机器可读版本：`python -m pc_cleaner --json-schema`。

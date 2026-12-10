@@ -42,6 +42,12 @@ from typing import Any, NamedTuple
 
 import pytest
 
+# v0.9.20：CLI 在非 Windows 上直接拒绝启动，契约测试只在 Windows 有意义。
+pytestmark = pytest.mark.skipif(
+    sys.platform != "win32",
+    reason="CLI 仅支持 Windows（非 Windows 平台直接退出）",
+)
+
 #: 项目根目录（子进程的 cwd，保证 ``python -m pc_cleaner`` 用的是本仓库代码）
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -255,7 +261,14 @@ def test_json_payload_contains_no_human_text_markers_at_all(
     """
     out = probe[case].stdout
     for marker in FORBIDDEN_HUMAN_MARKERS:
-        assert marker not in out, f"{case}: stdout 出现人类文本 {marker!r}"
+        # v0.9.20：只判定 JSON 字符串**之外**的旁白。rules.json 的
+        # label/note 是数据字段，允许出现「请确认」这类自然中文建议；
+        # 旧断言把数据字段也当成 stdout 污染，倒逼产品文案改成「请核对」。
+        pos = _marker_outside_json_string(out, marker)
+        assert pos is None, (
+            f"{case}: JSON 字符串之外出现人类文本 {marker!r}"
+            f"（位置 {pos}）: {out[max(0, pos - 60) : pos + 60]!r}"
+        )
 
 
 def test_health_json_advice_is_data_not_narration(probe: dict[str, CliResult]) -> None:

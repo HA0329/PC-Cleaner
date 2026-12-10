@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import io
+import sys
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -55,6 +56,7 @@ def _mk_category(key: str, label: str, risk: str, size: int) -> CategoryResult:
 # ===========================================================================
 # P0-1：白名单清空根内的受保护名必须被拒绝
 # ===========================================================================
+@pytest.mark.skipif(sys.platform != "win32", reason="仅 Windows：该用例依赖 Windows 专有路径语义/CLI 平台门禁")
 class TestGuardProtectsInsideClearRoot:
     """``_guard_path`` 对 clear root 之下的子项也必须跑 ``is_protected``。
 
@@ -140,6 +142,7 @@ class TestClearDirContentSkipsProtected:
 # ===========================================================================
 # P0-2：undo / restore 的短名 · 长名兼容
 # ===========================================================================
+@pytest.mark.skipif(sys.platform != "win32", reason="仅 Windows：该用例依赖 Windows 专有路径语义/CLI 平台门禁")
 class TestRestorePathCanonicalization:
     """``restore_paths`` 必须能处理 8.3 短名与长名混用。"""
 
@@ -304,6 +307,7 @@ class TestSummaryTableGeometry:
         assert max(display_width(ln) for ln in lines) <= width
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="仅 Windows：该用例依赖 Windows 专有路径语义/CLI 平台门禁")
 class TestMenuFooterFitsTerminal:
     """状态栏 / 图例 / 操作说明在 80 列窗口里都不能折行。"""
 

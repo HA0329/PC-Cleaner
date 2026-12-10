@@ -303,6 +303,7 @@ class TestShortcutParsing:
         assert info.target == fake
         assert info.force_no_link_info is True
 
+    @pytest.mark.skipif(sys.platform != "win32", reason="仅 Windows：该用例依赖 Windows 专有路径语义/CLI 平台门禁")
     def test_relative_path_is_joined_and_normalised(self, tmp_path) -> None:
         # 只适配 Windows：快捷方式里的相对路径用反斜杠（Windows 路径语义）
         p = _write_lnk(tmp_path / "c.lnk", relative_path=r"..\other\app.exe")
@@ -342,6 +343,7 @@ class TestShortcutVerdicts:
         assert lnk.classify(info)[0] == lnk.V_BROKEN
         assert lnk.is_broken(info) is True
 
+    @pytest.mark.skipif(sys.platform != "win32", reason="仅 Windows：该用例依赖 Windows 专有路径语义/CLI 平台门禁")
     def test_offline_volume_is_not_broken(self, tmp_path) -> None:
         """未挂载盘上的目标不能判成失效 —— 插上盘还能用。"""
         p = _write_lnk(tmp_path / "offline.lnk", env_target=r"Q:\Tools\x.exe",
@@ -376,6 +378,7 @@ class TestBrokenShortcutScanner:
         spec.update(extra)
         return spec
 
+    @pytest.mark.skipif(sys.platform != "win32", reason="仅 Windows：该用例依赖 Windows 专有路径语义/CLI 平台门禁")
     def test_only_broken_targets_are_returned(self, tmp_path) -> None:
         good = tmp_path / "good.exe"
         good.write_bytes(b"MZ")
@@ -391,6 +394,7 @@ class TestBrokenShortcutScanner:
         assert names == ["dead.lnk"], names
         assert "目标不存在" in targets[0].label
 
+    @pytest.mark.skipif(sys.platform != "win32", reason="仅 Windows：该用例依赖 Windows 专有路径语义/CLI 平台门禁")
     def test_include_unavailable_opt_in(self, tmp_path) -> None:
         _write_lnk(tmp_path / "offline.lnk", env_target=r"Q:\Tools\x.exe",
                    force_no_link_info=True)

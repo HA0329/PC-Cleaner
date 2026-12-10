@@ -71,7 +71,10 @@ def test_im_data_dirs_are_protected(path: str) -> None:
         r"C:\Users\X\AppData\Roaming\Tencent\WeChat\Logs\x.log",
         # 常规缓存/临时目录
         r"C:\Users\X\AppData\Local\Temp\x.tmp",
-        r"C:\Windows\Temp\x.tmp",
+        pytest.param(
+            r"C:\Windows\Temp\x.tmp",
+            marks=pytest.mark.skipif(sys.platform != "win32", reason="%WINDIR% 仅在 Windows 上有真实值"),
+        ),
     ],
 )
 def test_im_data_protection_does_not_over_block(path: str) -> None:

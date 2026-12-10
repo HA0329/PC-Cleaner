@@ -1,7 +1,32 @@
 # Changelog
 
-> 本文件维护最近 6 个版本（0.9.14–0.9.19）。更早的 0.2.0–0.9.11 见
+> 本文件维护最近 6 个版本（0.9.15–0.9.20）。更早的 0.2.0–0.9.11 见
 > [docs/changelog-archive.md](docs/changelog-archive.md)。
+
+## 0.9.20 (2026-12)
+
+> 主题：**测试与覆盖率工程化（Windows-only 基线）**。
+
+### 测试工程
+
+- 给 39 个 Windows 专属用例补上平台门禁：CLI 契约测试、Windows 字面路径、
+  快捷方式卷判定、`%WINDIR%` 保护等在非 Windows 平台自动 skip，不再以失败形式
+  出现；Windows CI 仍执行全部 452 条。
+- 新增 `tests/test_v0920_quality.py`（23 条）：覆盖回收站回退统计、CLEAR 目标
+  消失/空目录、嵌套 `.git` 保护、shred 不跟随符号链接、目录体积排除链接目标、
+  `skip_if_in_use` / `partial_if_in_use`、COMPACT 统计、配置导入导出与规则校验命令。
+
+### 覆盖率
+
+- dev 依赖加入 `pytest-cov`，新增 `[tool.coverage.*]` 配置；CI 运行
+  `--cov=pc_cleaner --cov-report=term-missing --cov-report=xml` 并上传
+  `coverage.xml`。覆盖率阈值按 Windows 实测基线设置，避免用 Linux 数字拍板。
+
+### 契约与文案
+
+- JSON 契约测试改为只判定 JSON 字符串**之外**的旁白；`rules.json` 的
+  `label` / `note` 是数据，不再被当成 stdout 污染。恢复两处被旧测试倒逼改写的
+  自然文案（「请确认」「确认不再需要」）。
 
 ## 0.9.19 (2026-11)
 

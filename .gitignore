@@ -17,6 +17,8 @@ env/
 .ruff_cache/
 
 # Tooling
+.coverage
+coverage.xml
 .idea/
 .vscode/
 *.swp

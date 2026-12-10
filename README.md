@@ -1,7 +1,7 @@
 # 🧹 PC Junk Cleaner
 
 > **Windows-only** 的个人电脑安全垃圾清理工具：先扫描、再确认，默认进回收站，可撤销。
-> 当前版本 **0.9.19**（版本记录见 [CHANGELOG.md](CHANGELOG.md)）；内置 **34 个分类、300 条内置规则**
+> 当前版本 **0.9.20**（版本记录见 [CHANGELOG.md](CHANGELOG.md)）；内置 **34 个分类、300 条内置规则**
 > （34 分类 300 目标），其中 36 条深度规则。
 
 ```powershell
@@ -200,7 +200,7 @@ python -m pc_cleaner --mcp --mcp-allow-delete    # 额外暴露 delete/undo
 ```
 pc_cleaner/   # cli、menu、scanner、engine、rules、lnk、registry、health、mcp、history...
 docs/         # json-contract.md、mcp.md、changelog-archive.md
-tests/                     # 429 个单元测试
+tests/                     # 452 个单元测试
 ```
 
 ---
@@ -211,11 +211,12 @@ tests/                     # 429 个单元测试
 pip install -e ".[dev]"
 python -m ruff check pc_cleaner tests   # 未使用导入 / 导入顺序 / 常见 bug
 python -m mypy                         # win32 平台，含未注解函数
-pytest        # 429 passed（须在项目根目录运行，见上方提示）
+pytest        # 452 passed（Windows；须在项目根目录运行）
+pytest --cov=pc_cleaner --cov-report=term-missing   # 覆盖率（Windows CI 会上传 coverage.xml）
 ```
 
-CI 在 Windows × Python 3.12 上运行 pytest、`ruff`、`mypy`、版本/规则校验和 JSON 健康检查；版本或规则校验失败也会让任务变红。
-Linux 只用于静态检查和平台无关测试；Windows 路径语义用例以 Windows CI 为准。
+CI 在 Windows × Python 3.12 上运行 pytest（含覆盖率）、`ruff`、`mypy`、版本/规则校验和 JSON 健康检查；版本或规则校验失败也会让任务变红。
+Linux 只用于静态检查和平台无关测试；Windows 专属用例在非 Windows 平台自动 skip，因此本地 `pytest` 不会出现失败。
 
 UI 输出全部走 stderr 的进度组件，避免污染 `--json` / MCP stdout；历史与审计使用原子写 +
 跨进程锁。

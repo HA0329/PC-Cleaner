@@ -131,9 +131,10 @@ def render() -> str:
             )
         )
 
+    total_targets = sum(len(cat.get("targets", [])) for cat in categories)
     lines += [
         "",
-        "## 300 条目标明细",
+        f"## {total_targets} 条目标明细",
         "",
         "| # | 分类 | 类型 | 路径 / 模式 | 说明 | 为什么可信 | 标记 |",
         "| ---: | --- | --- | --- | --- | --- | --- |",

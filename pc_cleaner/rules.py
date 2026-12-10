@@ -328,6 +328,11 @@ CATEGORY_META: dict[str, dict[str, Any]] = {
         "description": "Office/WPS、Adobe/设计软件、钉钉/QQ/网易云/企业微信、游戏启动器日志、测试版浏览器缓存；仅显式选择",
         "risk": "moderate",
     },
+    "collab_app_caches": {
+        "label": "协作/商店应用缓存",
+        "description": "Microsoft Store、OneDrive、Slack/Discord/Teams 日志与 Service Worker、VS Code、Notion/Obsidian/Signal 缓存；只清可重建缓存，不碰聊天记录、登录态、云文件",
+        "risk": "moderate",
+    },
     "game_caches": {
         "label": "游戏平台缓存",
         "description": "Steam / Epic / Battle.net / GOG / Riot / 完美世界竞技平台缓存",
@@ -637,6 +642,7 @@ CATEGORY_GROUPS: dict[str, str] = {
     "virtualization_caches": "apps",
     "remote_desktop_caches": "apps",
     "app_caches_extra": "apps",
+    "collab_app_caches": "apps",
     "dev_caches": "dev",
     "dev_purge": "dev",
     "downloads": "downloads",

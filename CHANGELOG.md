@@ -1,7 +1,24 @@
 # Changelog
 
-> 本文件维护最近版本（0.9.18–0.9.24）。更早的 0.2.0–0.9.11 见
+> 本文件维护最近版本（0.9.18–0.9.25）。更早的 0.2.0–0.9.11 见
 > [docs/changelog-archive.md](docs/changelog-archive.md)。
+
+## 0.9.25 (2026-12)
+
+> 主题：**高置信协作/商店应用缓存（+20 条）**。
+
+### 规则扩展
+
+- 新增 `collab_app_caches`（20 条，moderate + `all_excluded`，置信度 medium）：
+  Microsoft Store 临时缓存、OneDrive 同步/安装日志、Slack/Discord/Teams 的日志与 Service Worker、
+  VS Code 代码/GPU/Service Worker 缓存、Notion/Obsidian/Signal 的 Electron 缓存。
+- 只清可重建缓存与日志，不碰聊天记录、登录态、云文件、扩展和设置；目标数 370→390，分类数 39→40。
+- 新增 8 个来源：Slack、Discord、Microsoft Store、OneDrive、Microsoft Teams、Notion、Obsidian、Signal。
+
+### 测试
+
+- `tests/test_v0922_expansion.py` 增加 `collab_app_caches` 的 opt-in/路径边界断言。
+- 测试总数 471→472；README 分类表与审计文档同步。
 
 ## 0.9.24 (2026-12)
 

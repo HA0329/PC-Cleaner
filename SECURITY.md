@@ -63,3 +63,5 @@ PC-Cleaner 是一个**会删除文件**的工具，安全边界是核心设计�
 更早的完整记录见 [docs/changelog-archive.md](docs/changelog-archive.md)。
 
 - **目标级选择（`o`）只缩小待清理集合，不改变分类风险；高风险/永久删除/清空回收站确认流程不变。**
+
+- **协作/商店应用缓存只清 Cache/Logs/Service Worker；不碰聊天记录、登录态、云文件、扩展和设置，`collab_app_caches` 不随 `--all`。**

@@ -21,8 +21,8 @@ def _category(key: str) -> dict:
 
 def test_expansion_counts() -> None:
     data = _data()
-    assert len(data["categories"]) == 39
-    assert sum(len(c["targets"]) for c in data["categories"]) == 370
+    assert len(data["categories"]) == 40
+    assert sum(len(c["targets"]) for c in data["categories"]) == 390
 
 
 def test_new_categories_are_opt_in_and_low_confidence() -> None:
@@ -79,3 +79,22 @@ def test_every_category_has_a_ui_group() -> None:
     keys = {c["key"] for c in data["categories"]}
     assert keys <= set(CATEGORY_GROUPS)
     assert set(CATEGORY_GROUPS.values()) <= set(GROUP_LABELS)
+
+def test_collab_app_caches_are_opt_in() -> None:
+    category = _category("collab_app_caches")
+    assert len(category["targets"]) == 20
+    assert category["risk"] == "moderate"
+    assert category["all_excluded"] is True
+    assert category["trust"]["confidence"] == "medium"
+    labels = {t["label"] for t in category["targets"]}
+    assert "Microsoft Store 临时缓存" in labels
+    assert "Slack 日志" in labels
+    assert "Discord GPU 缓存" in labels
+    assert "Teams 经典版日志" in labels
+    assert "VS Code Service Worker 缓存" in labels
+    assert "Notion 缓存" in labels
+    assert "Obsidian GPU 缓存" in labels
+    assert "Signal 缓存" in labels
+    for target in category["targets"]:
+        path = str(target.get("path", "")).lower()
+        assert "cache" in path or "logs" in path or "tempstate" in path

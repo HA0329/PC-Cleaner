@@ -116,6 +116,9 @@ class _Manifest:
 #: token -> 清单（进程内）
 _MANIFESTS: dict[str, _Manifest] = {}
 
+#: 清单数量上限（v0.9.29）：TTL 内可被大量 preview 刷爆内存，超限淘汰最旧
+MAX_MANIFESTS = 64
+
 
 # ===========================================================================
 # 基础工具函数
@@ -224,7 +227,9 @@ def _mode_of(name: str) -> CleanMode:
 # ===========================================================================
 def _tool_scan(args: dict[str, Any], deep_default: bool) -> dict[str, Any]:
     deep = bool(args.get("deep", deep_default))
-    specs = get_all_category_specs(deep=deep)
+    # v0.9.29：与 preview_delete/_scan_categories 同口径，遵守 enabled_categories
+    # （此前用 get_all_category_specs，被用户禁用的分类体积仍泄露给 Agent）。
+    specs = get_enabled_category_specs(deep=deep)
     results = scan_all(specs, scan_depth=_scan_depth(), workers=0)
     categories = [
         {
@@ -322,6 +327,10 @@ def _tool_preview_delete(args: dict[str, Any], deep_default: bool) -> dict[str, 
     total = sum(t.size for t in targets)
 
     _prune_manifests()
+    # v0.9.29：清单数量上限，超限淘汰最旧（先清过期，仍超再按 created 淘汰）
+    while len(_MANIFESTS) >= MAX_MANIFESTS:
+        oldest = min(_MANIFESTS.values(), key=lambda m: m.created)
+        _MANIFESTS.pop(oldest.token, None)
     manifest = _Manifest(
         token=secrets.token_hex(16),
         digest=_digest(mode_name, raw_categories, deep, targets),
@@ -400,11 +409,13 @@ def _tool_delete(args: dict[str, Any], allow_delete: bool) -> dict[str, Any]:
             + "；".join(manifest.dangerous)
         )
 
-    # 漂移检测（防 TOCTOU，v0.9.4 语义）：
+    # 漂移检测（防 TOCTOU，v0.9.4 语义 + v0.9.28 收紧）：
     # - 清单里的目标**消失**了 → 容忍（它只是不存在了，不会再被删）；
     # - 出现了**用户没预览过的新目标**，且其体积超过 max(1MB, 5% 清单总量)
     #   → 拒绝执行并要求重新预览；
-    # - 已有目标体积变化 → 容忍（删除按最新体积统计）；
+    # - 已有目标体积**缩小** → 容忍（删除按最新体积统计）；
+    # - 已有目标体积**增长**合计超过同一阈值 → 拒绝执行（v0.9.28：此前任何
+    #   体积变化都容忍，预览后暴涨的文件仍会被删，与"预览-确认"契约不符）；
     # - **永远只删清单里已预览过的路径**，新目标一律不碰。
     _results, fresh_targets = _rescan(manifest)
     before = {str(t.path).lower(): t for t in manifest.targets}
@@ -412,20 +423,36 @@ def _tool_delete(args: dict[str, Any], allow_delete: bool) -> dict[str, Any]:
     missing = sorted(set(before) - set(after))
     added = [after[p] for p in set(after) - set(before)]
     added_bytes = sum(t.size for t in added)
+    grown = [
+        (p, before[p].size, after[p].size)
+        for p in sorted(set(before) & set(after))
+        if after[p].size > before[p].size
+    ]
+    growth_bytes = sum(new - old for _, old, new in grown)
     threshold = max(1024 * 1024, int(manifest.total_bytes * 0.05))
-    if added_bytes > threshold:
+    if added_bytes > threshold or growth_bytes > threshold:
         _MANIFESTS.pop(token, None)
+        causes = []
+        if added_bytes > threshold:
+            causes.append("出现了未预览过的新目标")
+        if growth_bytes > threshold:
+            causes.append("已有目标体积增长超过阈值")
         return {
             "ok": False,
             "schema_version": SCHEMA_VERSION,
             "status": "needs_repreview",
             "reason": (
-                "自预览以来出现了未预览过的新目标，已拒绝执行；请重新 preview_delete"
+                "自预览以来" + "、且".join(causes) + "，已拒绝执行；请重新 preview_delete"
             ),
             "new_targets": [
                 {"path": str(t.path), "size_bytes": t.size} for t in added[:50]
             ],
             "new_targets_bytes": added_bytes,
+            "grown_targets": [
+                {"path": p, "size_before": old, "size_now": new}
+                for p, old, new in grown[:50]
+            ],
+            "grown_targets_bytes": growth_bytes,
             "target_count_before": len(manifest.targets),
             "target_count_now": len(fresh_targets),
         }
@@ -441,7 +468,22 @@ def _tool_delete(args: dict[str, Any], allow_delete: bool) -> dict[str, Any]:
     cfg = load_config()
     enable_history = bool(cfg.get("enable_history", True))
 
+    # v0.9.28：与 menu._run_clean_flow 同一口径——历史只记录**实际删除/回收
+    # 成功**的目标（audit 回调里 mode 为 recycle/permanent 才算成功执行），
+    # 不再把全部计划目标写进会话（失败/占用/消失的目标从未被删，记进去会让
+    # undo 对从未删除的文件报"回收站无记录"）。
+    processed: list[dict[str, Any]] = []
+    action_by_path = {str(t.path): t.action.value for t in to_delete}
+
     def _audit(path, size, mode_name, freed=0) -> None:
+        if mode_name in ("recycle", "permanent"):
+            processed.append(
+                {
+                    "path": str(path),
+                    "size": size,
+                    "action": action_by_path.get(str(path), "delete"),
+                }
+            )
         if enable_history:
             record_deletion_audit(path, size, mode_name, freed)
 
@@ -460,10 +502,7 @@ def _tool_delete(args: dict[str, Any], allow_delete: bool) -> dict[str, Any]:
                     failed=res["failed"],
                     freed=res["freed"],
                     categories=list(manifest.categories),
-                    targets=[
-                        {"path": str(t.path), "size": t.size, "action": t.action.value}
-                        for t in to_delete
-                    ],
+                    targets=processed,
                     note="mcp",
                 )
             )
@@ -721,6 +760,10 @@ def handle_message(
     if not isinstance(msg, dict):
         return _rpc_error(None, -32600, "Invalid Request")
     mid = msg.get("id")
+    # v0.9.29：jsonrpc 字段存在但版本不对 → 拒绝（缺失暂容忍，兼容旧客户端）
+    rpc_version = msg.get("jsonrpc")
+    if rpc_version is not None and rpc_version != "2.0":
+        return _rpc_error(mid, -32600, "Invalid Request: jsonrpc must be '2.0'")
     method = msg.get("method")
     if not isinstance(method, str):
         return _rpc_error(mid, -32600, "Invalid Request")

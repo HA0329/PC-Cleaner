@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -572,13 +573,54 @@ def get_all_category_specs(
             if not isinstance(custom, dict) or not custom.get("key"):
                 continue
             custom = _filter_targets(custom, deep)
+            if not custom.get("targets"):
+                continue
+            # v0.9.29：自定义分类缺省 risk 一律 moderate 且 opt-in（all_excluded），
+            # 不再默认 safe——裸写的自定义规则此前会被 --all 和 p 推荐静默选中。
+            # 显式声明 risk / all_excluded 的尊重原值。
+            custom.setdefault("label", custom.get("key", "自定义分类"))
+            custom.setdefault("risk", "moderate")
+            custom.setdefault("all_excluded", True)
+            # v0.9.29：合并前强制校验。非法规则**打标记但不剔除**：
+            # - 扫描器跳过 _invalid 分类/目标（运行时安全，不会静默误删）；
+            # - --validate-rules 仍能看到并报告错误（v0.9.18 契约）；
+            # - stderr 告警一次，让用户知道规则没生效。
+            errs = list(validate_rules([custom]))
+            if errs:
+                _warn_custom_rejected(str(custom.get("key")), errs)
             existing = next((s for s in specs if s.get("key") == custom["key"]), None)
             if existing:
-                existing.setdefault("targets", []).extend(custom.get("targets", []))
+                extra = custom.get("targets", [])
+                if errs:
+                    # 不污染内置分类：非法目标逐条打标，扫描器跳过
+                    for t in extra:
+                        if isinstance(t, dict):
+                            t["_invalid"] = True
+                existing.setdefault("targets", []).extend(extra)
             else:
-                custom.setdefault("label", custom.get("key", "自定义分类"))
+                if errs:
+                    custom["_invalid"] = True
                 specs.append(custom)
     return specs
+
+
+#: 已告警过的非法自定义规则 key（避免菜单热重载每轮刷屏）
+_CUSTOM_WARNED: set[str] = set()
+
+
+def _warn_custom_rejected(key: str, errs: list[str]) -> None:
+    """非法自定义规则被剔除时向 stderr 告警一次（尽力而为，绝不抛出）。"""
+    if key in _CUSTOM_WARNED:
+        return
+    _CUSTOM_WARNED.add(key)
+    try:
+        sys.stderr.write(
+            f"[pc-cleaner] 自定义规则 [{key}] 未通过校验，已忽略："
+            + "；".join(errs[:3])
+            + "\n"
+        )
+    except Exception:  # noqa: BLE001 告警失败不影响规则加载
+        pass
 
 
 def get_enabled_category_specs(
@@ -1330,6 +1372,13 @@ def validate_rules(
                     errors.append(f"{loc} require_extracted_sibling 仅适用于 glob_files")
                 elif not isinstance(t["require_extracted_sibling"], bool):
                     errors.append(f"{loc} require_extracted_sibling 必须是布尔值")
+            # v0.9.28：recursive 适用于 files_by_rule / broken_shortcuts
+            # （files_by_rule 此前不识别该字段，downloads 的"不递归"承诺无法落实）。
+            if "recursive" in t:
+                if ttype not in ("files_by_rule", "broken_shortcuts"):
+                    errors.append(f"{loc} recursive 仅适用于 files_by_rule/broken_shortcuts")
+                elif not isinstance(t["recursive"], bool):
+                    errors.append(f"{loc} recursive 必须是布尔值")
             # v0.9.8：clear_dir/delete_dir 支持 `paths`（多候选路径），
             # glob_dirs 支持 `bases`（多候选基目录），用于兼容同一软件的不同
             # 版本目录布局。二者与原有单数写法等价，至少给出其一即可。

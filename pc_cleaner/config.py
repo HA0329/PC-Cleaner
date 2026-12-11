@@ -8,16 +8,68 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
+import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 logger = logging.getLogger("pc_cleaner.config")
 if not logger.handlers:
     logger.addHandler(logging.NullHandler())
+
+
+@contextlib.contextmanager
+def file_lock(lock_path: Path, *, retries: int = 10, retry_delay: float = 0.05) -> Iterator[None]:
+    """跨进程咨询锁（尽力而为：竞争短重试，仍拿不到则告警后继续，绝不阻塞清理）。
+
+    v0.9.29：从 history._history_lock 抽出的通用实现，历史与配置共用。
+    Windows 用 ``msvcrt.locking``（进程退出由内核自动释放，无死锁风险）；
+    其它平台退化为无锁。竞争时重试 ``retries`` 次（默认 10×50ms），仍拿不到
+    锁就向 stderr 写一条告警后**无锁继续**——保持"绝不阻塞清理流程"的既有
+    契约，但让竞争可见（此前是静默放弃互斥，并发丢更新无从察觉）。
+    """
+    fd: int | None = None
+    try:
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR)
+        if os.name == "nt":
+            import msvcrt
+
+            locked = False
+            for _ in range(max(1, retries)):
+                try:
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                    locked = True
+                    break
+                except OSError:
+                    time.sleep(retry_delay)
+            if not locked:
+                with contextlib.suppress(Exception):
+                    sys.stderr.write(
+                        f"[pc-cleaner] 锁竞争（{lock_path.name}），已无锁继续；并发写入可能互相覆盖\n"
+                    )
+                os.close(fd)
+                fd = None
+    except OSError:
+        if fd is not None:
+            with contextlib.suppress(OSError):
+                os.close(fd)
+        fd = None
+    try:
+        yield
+    finally:
+        if fd is not None:
+            if os.name == "nt":
+                import msvcrt
+
+                with contextlib.suppress(OSError):
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+            with contextlib.suppress(OSError):
+                os.close(fd)
 
 
 def config_dir() -> Path:
@@ -107,7 +159,9 @@ def load_config() -> dict[str, Any]:
     try:
         with path.open("r", encoding="utf-8") as f:
             data = json.load(f)
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError):
+        # v0.9.29：JSONDecodeError 与 UnicodeDecodeError 都是 ValueError 子类。
+        # 此前只捕 JSONDecodeError，坏编码的 config.json 会在启动阶段直接炸掉。
         _backup_corrupt_config(path)
         return cfg
     if isinstance(data, dict):
@@ -133,7 +187,9 @@ def save_config(cfg: dict[str, Any]) -> Path:
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, path)
-    except OSError:
+    except (OSError, TypeError, ValueError):
+        # v0.9.29：json.dump 对不可序列化值抛 TypeError（ValueError 覆盖编码类
+        # 错误），此前只捕 OSError，tmp 文件会残留。清理后照旧上抛。
         try:
             tmp.unlink()
         except OSError:
@@ -144,10 +200,11 @@ def save_config(cfg: dict[str, Any]) -> Path:
 
 
 def update_config(patch: dict[str, Any]) -> dict[str, Any]:
-    """合并 patch 到现有配置并保存。"""
-    cfg = load_config()
-    for k, v in patch.items():
-        if k in DEFAULTS:
-            cfg[k] = v
-    save_config(cfg)
+    """合并 patch 到现有配置并保存（v0.9.29：读-改-写全程持配置锁）。"""
+    with file_lock(config_path().with_name("config.lock")):
+        cfg = load_config()
+        for k, v in patch.items():
+            if k in DEFAULTS:
+                cfg[k] = v
+        save_config(cfg)
     return cfg

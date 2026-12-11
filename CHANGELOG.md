@@ -1,7 +1,143 @@
 # Changelog
 
-> 本文件维护最近版本（0.9.18–0.9.27）。更早的 0.2.0–0.9.11 见
+> 本文件维护最近版本（0.9.12–0.9.29）。更早的 0.2.0–0.9.11 见
 > [docs/changelog-archive.md](docs/changelog-archive.md)。
+
+## 0.9.29 (2026-12)
+
+> 主题：**健壮性与持久化**（全面审查迭代 2：批次 A~G）。
+> 不扩大删除范围、不放松闸门；规则数量不变（40 分类 / 390 目标 / 35 deep）。
+> 四处行为变化均为收紧/如实方向，见各节标注。
+
+### 持久化与配置（批次 A）
+
+- **坏编码不再炸启动/落盘**：`load_history` / `load_config` 改捕 `(OSError, ValueError)`
+  （`UnicodeDecodeError` 是 ValueError 子类，此前穿透），坏编码文件统一走
+  `.corrupt-*` 备份 + 回退默认值。
+- `save_history` 补 `flush + fsync`（与 config 同口径），断电不再留空文件。
+- 跨进程锁抽为通用 `config.file_lock`：竞争时**短重试**（10×50ms），仍拿不到
+  才无锁继续并向 stderr 告警（此前静默放弃互斥）；`update_config` 读-改-写
+  全程持 `config.lock`（此前无锁，菜单与 MCP 并发会互相覆盖）。
+- `audit.log` 超 5MB 轮转为 `audit.log.1`（保留一代），不再无限增长。
+- `save_config` 改捕 `(OSError, TypeError, ValueError)`，不可序列化配置不再残留 tmp。
+- `requirements.txt` 补齐遗漏的 `psutil>=5.9`，新增与 pyproject 依赖一致性测试。
+
+### 规则信任边界（批次 B，行为变化①）
+
+- 自定义规则合并前强制校验：非法分类/目标打 `_invalid` 标记，**扫描器一律跳过**
+  （运行时安全），`--validate-rules` 仍列出错误（v0.9.18 契约保持），stderr 告警一次。
+- **自定义分类缺省 risk 从 safe 改为 moderate，且默认 `all_excluded`（opt-in）**：
+  裸写的自定义规则不再被 `--all` 和 `p` 推荐静默选中；显式声明尊重原值。
+- 白名单清空根不再短路用户绝对保护：`protected_paths` 里位于 %TEMP% 等白名单根
+  之下的显式保护路径，扫描器与引擎现在都尊重（此前被白名单放行分支绕过）。
+
+### 系统探测正确性（批次 C，行为变化②③）
+
+- **幽灵设备计数语义修正**：改为"全部设备 − 在线设备"差集（此前把全部设备数
+  当幽灵数报告）；测不出如实 unknown，移除同样数全部设备的 pnputil 回退。
+- **Get-Tpm 并入 PowerShell bundle**：TPM 从快项移入慢项组，不再单独冷启动
+  PowerShell 挤占 11s 慢项预算；fast 模式 TPM 如实标"已跳过"（行为变化③）。
+  体检输出按 16 项固定契约顺序排序，与快/慢执行分组解耦。
+- **TPM 无 bundle 数据时返回 unknown**：仅注册表服务键存在不足以证明芯片状态；
+  PowerShell 失败或 fast 模式不再误报 `ok`。
+- 检查函数异常时兜底项保留**真实 key/label**（此前变成函数名或 unknown，
+  破坏 16 项 key 契约）；健康契约测试降级下限相应调整为 11（10 快项 + slow_skipped）。
+- **网络盘/断开共享不再 exists 探测**：lnk 卷判定、lnk 目标判定、registry 卷/文件
+  判定统一改用 `GetDriveTypeW`（env.remote_or_missing_drive），DRIVE_REMOTE/
+  DRIVE_NO_ROOT_DIR 一律按不可用处理，消除 SMB 超时卡顿。**行为变化②：指向
+  网络盘的快捷方式/注册表候选永不判"失效/残留"**（收紧，与"网络位置不动"一致）。
+- lnk ANSI 解码统一为**系统代码页优先**（`_decode_ansi`）：`_read_cstr` 此前先试
+  UTF-8，部分 cp936 字节恰为合法 UTF-8 时解出错误路径 → 有效快捷方式被误判死链。
+
+### 占用检测增强（批次 D）
+
+- `process_snapshot` / `any_process_uses` 支持 `max_age`；**引擎删除期检查传 5s**，
+  不再沿用扫描期 60s 旧快照漏检新起进程。
+- 快照生成时一次性预解析 cmdline token / exe 规范化，匹配不再逐目标重复 split。
+- 8.3 短名最佳努力折叠（`GetLongPathNameW`，带 memo，同盘符候选才展开），
+  修复"进程短名 vs 目标长名"互匹配不上的漏报。
+- 明确不做：Restart Manager / DLL / cwd / 内存映射检测（复杂度与开销不划算，
+  引擎"回收站失败保留原文件"兜底；列为 v0.10 候选）。
+
+### 终端 / MCP / 入口（批次 E，行为变化④）
+
+- 终端宽度缓存加 1s TTL，菜单每轮主动 reset：窗口缩放后表格不再错位。
+- `_supports_unicode` 改按真实控制台能力判断（VT / Windows Terminal / 代码页 65001）：
+  强制 UTF-8 reconfigure 后 encoding 恒真，老控制台 ASCII 回退此前永不触发。
+- **MCP `scan` 遵守 `enabled_categories`**（行为变化④：被禁用分类不再泄露体积，
+  与 preview_delete 同口径）；清单上限 64（超限淘汰最旧）；`jsonrpc` 字段存在
+  但 ≠"2.0" 拒绝（缺失暂容忍）。
+- `--show-config` 纯只读（此前首次运行即写盘）；console-script 入口改经
+  `__main__` 的版本/平台门禁（此前旧解释器上装完直接崩栈）。
+
+### 菜单反馈（批次 F）
+
+- `all` 帮助文案如实描述：x 显示高风险时 all 含高风险、需完整 yes 确认（行为不变）。
+- 非法 token / 越界编号 / 越界区间不再静默丢弃：回显"已忽略/已按 1-n 展开"。
+- 取消扫描改用 `ScanProgressDisplay.abort()` 清行，不再打印"扫描完成：找到 0 个目标"
+  与"已取消"自相矛盾（menu + cli 两处取消路径）。
+
+### 小边界（批次 G）
+
+- sqlite 只读估算 URI 转义 `#`/空格/`%`（此前文件名含这些字符时 compact 目标静默漏报）。
+- `is_reparse_point` 异常语义统一：`FileNotFoundError` → False（交给 vanished 语义，
+  不误报"拒绝删除链接"），其它 OSError → True（保守视为链接）。
+- 缓议至迭代 3：_walk_dir 深度语义、`\\?\` 长路径支持（与扫描器性能重构同批设计）。
+
+### 测试
+
+- 新增 `tests/test_v0929_robustness.py`（49 条，先红后绿）；健康契约测试降级下限
+  12→11（TPM 移组）。测试总数 505→554。
+- Windows-only 用例补齐 `skipif` 门禁；lnk/registry 的存在性探测改为模块内薄包装，
+  测试不再替换全局 `os.path.exists`（避免 pytest 自身被污染）。
+
+## 0.9.28 (2026-12)
+
+> 主题：**安全承诺与统计真实性**（全面审查迭代 1：7 项 P0 修复）。
+> 本版不扩大删除范围、不放松任何闸门；规则数量不变（40 分类 / 390 目标）。
+
+### 删除引擎
+
+- 修复**回收站模式 CLEAR 部分成功被误报为整目标失败**：旧实现用 `freed == 0`
+  判"一个都没删掉"，而回收站模式 freed 恒为 0，"N 个子项进回收站、1 个被锁"
+  被计为 failed（退出码 3、历史/审计口径矛盾）。现按"成功处理子项数 == 0"判定，
+  部分成功计入 `skipped`，与永久删除模式同一口径。
+- 一个子项都没删掉的 CLEAR，审计 mode 不再谎报 recycle/permanent，
+  改记 `failed` / `skipped_in_use`。
+- `empty_recycle_bin()` 的 `freed` 不再恒为 0：清空前后实测回收站体积、按差值
+  如实上报；菜单侧复用引擎实测值，不再重复枚举回收站。
+
+### 扫描器与规则
+
+- `files_by_rule` 支持 `recursive`（默认 true，与 `broken_shortcuts` 同语义）；
+  `downloads` 显式声明 `recursive: false`，落实"不递归、不碰子目录"的规则承诺
+  （此前全树遍历，子目录里的大/旧文件也会被选中，与文案矛盾）。
+- 统一根入口检查 `_base_scannable`：`glob_files` / `files_by_rule` /
+  `zero_byte_files` / `compact_db` / `empty_dirs` / `broken_shortcuts` /
+  `glob_dirs` 的 base 为 junction/符号链接或受保护路径时一律不扫
+  （此前只有 clear_dir/delete_dir/find_dirs 有这道防御，其余会跟随根链接）。
+- `validate_rules` 校验 `recursive` 的类型与适用类型。
+
+### 交互与历史
+
+- `o <分类编号>` 的单分类目标选择抽出为 `_select_targets_for_category`，
+  补上 EOF/Ctrl+C 捕获（此前管道输入耗尽或中断时 input() 直接 traceback）。
+- 历史会话只记录**实际删除/回收成功**的目标（经 audit 回调收集），不再写入
+  全部计划目标：中断/失败/占用跳过/扫描后消失的目标从未被删，旧写法会让
+  `--undo-last` 对从未删除的文件报"回收站无记录"。菜单与 MCP delete 同步修复。
+
+### MCP
+
+- 漂移检测收紧：已有目标**体积增长合计**超过 max(1MB, 5% 清单总量) → 拒绝执行
+  （`needs_repreview`，返回 `grown_targets` / `grown_targets_bytes`）；此前任何
+  体积变化都容忍，预览后暴涨的文件仍会被删。缩小/消失仍容忍；永远只删预览过的路径。
+- `docs/mcp.md` 漂移检测表述与实现对齐（不再宣称"比对清单指纹、目标变化即拒绝"）。
+
+### 测试
+
+- 新增 `tests/test_v0928_fixes.py`（27 条）：回收站部分成功/全锁/占用/审计口径、
+  非递归与校验器、7 类 handler 的 junction 根防御、`o <n>` EOF、历史真实性
+  （menu + MCP）、MCP 暴涨闸门、清空回收站 freed。测试总数 478→505。
 
 ## 0.9.27 (2026-12)
 

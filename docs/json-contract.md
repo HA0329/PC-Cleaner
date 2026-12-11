@@ -1,4 +1,4 @@
-# JSON 契约（v0.9.27 / schema_version = 1）
+# JSON 契约（v0.9.29 / schema_version = 1）
 
 面向脚本与 AI Agent 的稳定输出契约。**字段只增不减**；破坏性变更必须提升
 `schema_version`。机器可读版本：`python -m pc_cleaner --json-schema`。
@@ -42,7 +42,7 @@
 | `partial` | 已执行但存在失败/跳过；也用于（MCP）`undo` 部分恢复成功 |
 | `preview` | （MCP）`preview_delete` 的只读预览 |
 | `needs_confirmation` | 危险操作未获显式授权，**什么都没做** |
-| `needs_repreview` | （MCP）清单自预览以来已变化，拒绝执行 |
+| `needs_repreview` | （MCP）自预览以来出现超阈值新目标或已有目标体积暴涨，拒绝执行（v0.9.28 收紧） |
 | `cancelled` | 用户取消 |
 | `interrupted` | Ctrl+C 中断（已落盘历史） |
 | `restored` | （MCP）回收站恢复完成 |
@@ -68,12 +68,12 @@
 |---|---|---|
 | `mode` | `recycle` \| `permanent` | 删除方式 |
 | `selected` | string[] | 实际选中的分类 key |
-| `deleted` / `failed` / `skipped` | int | 成功目标数 / 失败目标数 / 部分清理的目标数 |
+| `deleted` / `failed` / `skipped` | int | 成功目标数 / 失败目标数 / 部分清理的目标数（v0.9.28 起回收站模式的部分成功同样计入 `skipped`，不再误报 `failed`） |
 | `skipped_in_use` | int | 因被运行中进程占用而跳过的目标数（规则声明 `skip_if_in_use`） |
 | `vanished` | int | 扫描之后、删除之前**已不存在**、因而未执行删除的目标数（v0.9.10；不计入 `deleted`，也不计入 `freed_bytes`） |
 | `freed_bytes` | int | **真正释放**的字节（永久删除 / 清空 / 压缩） |
 | `recycled_bytes` | int | **移入回收站**的字节（清空回收站后才真正释放） |
-| `recycle_bin` | object | `empty_recycle_bin()` 的结果（`deleted`/`failed`/`freed`） |
+| `recycle_bin` | object | `empty_recycle_bin()` 的结果（`deleted`/`failed`/`freed`）；`freed` 为清空前后实测体积差（v0.9.28，此前恒为 0） |
 | `not_executed` | bool | `true` = 什么都没执行（需确认 / 缺 `--yes` / 参数错误） |
 | `needs_confirmation` | bool | 危险操作被闸门拦下 |
 | `reasons` / `dangerous` | string[] | 被拦下的原因（高风险分类 / 永久删除 / 清空回收站） |

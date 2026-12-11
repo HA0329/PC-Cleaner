@@ -26,7 +26,11 @@ def test_split_tokens_handles_chinese_separators():
 
 def test_parse_selection_numbers_and_ranges():
     sel = _parse_selection("1,3-5", 7)
-    assert sel == {"all": False, "none": False, "recycle": False, "indexes": {1, 3, 4, 5}}
+    # v0.9.29：返回形状新增 warnings（非法 token / 越界区间的回显列表）
+    assert sel == {
+        "all": False, "none": False, "recycle": False,
+        "indexes": {1, 3, 4, 5}, "warnings": [],
+    }
 
 
 def test_parse_selection_range_reversed_is_clamped():

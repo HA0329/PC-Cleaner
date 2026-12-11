@@ -73,6 +73,26 @@ PS_TIMEOUT = 10.0
 #: 慢项超过该耗时后，剩余慢项直接标记为 unknown，保证 collect() 快速返回
 SLOW_BUDGET_SECONDS = 11.0
 
+#: 16 项体检的固定契约顺序（v0.9.29：输出按此排序，与快/慢执行分组解耦）
+HEALTH_ITEM_ORDER: tuple[str, ...] = (
+    "os_version",
+    "windows_update",
+    "pending_reboot",
+    "secure_boot",
+    "tpm",
+    "disk_space",
+    "devices",
+    "unexpected_shutdown",
+    "smb1",
+    "insecure_guest",
+    "firewall",
+    "antivirus",
+    "phantom_devices",
+    "disk_health",
+    "long_paths",
+    "hibernation",
+)
+
 #: 创建子进程时不弹出控制台窗口（非 Windows 下为 0）
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -666,8 +686,14 @@ def _check_secure_boot() -> HealthItem:
         return HealthItem(key, label, "unknown", t("health.secure_boot.detail.failed"))
 
 
-def _check_tpm() -> HealthItem:
-    """TPM：注册表服务键存在即视为存在，并用 Get-Tpm 补充版本/状态。"""
+def _check_tpm(bundle: dict[str, Any]) -> HealthItem:
+    """TPM：注册表服务键存在即视为存在，状态由 bundle 里的 Get-Tpm 补充。
+
+    v0.9.29：Get-Tpm 并入 :func:`_collect_ps_bundle`（与杀软/磁盘健康/幽灵
+    设备同一次 PowerShell 调用），本函数不再单独冷启动 PowerShell——旧实现
+    列在"快项"却发起 10s 超时的 PS 调用，挤占 11s 慢项预算致慢项被整体跳过。
+    bundle 无数据（PS 失败 / fast 模式）时按注册表服务键如实降级。
+    """
     key = "tpm"
     label = t("health.tpm.label")
     try:
@@ -684,28 +710,15 @@ def _check_tpm() -> HealthItem:
                 t("health.tpm.advice.enable"),
             )
 
-        extra = ""
-        raw = _run_powershell(
-            "try { $t = Get-Tpm -ErrorAction Stop; "
-            "'tpm={' + [int][bool]$t.TpmPresent + ';ready=' + [int][bool]$t.TpmReady + ';enabled=' "
-            "+ [int][bool]$t.TpmEnabled + '}' } catch { }",
-            timeout=PS_TIMEOUT,
-        )
-        present = ready = enabled = None
-        if "tpm=" in raw:
-            body = raw.split("tpm=", 1)[1]
-            body = body.split("}", 1)[0]
-            for chunk in body.split(";"):
-                if "=" not in chunk:
-                    continue
-                name, _, val = chunk.partition("=")
-                num = _to_int(val.strip())
-                if name.strip() == "ready":
-                    ready = num
-                elif name.strip() == "enabled":
-                    enabled = num
-                elif name.strip() == "present":
-                    present = num
+        data = bundle.get("tpm") or {}
+        present = _to_int(data.get("present"))
+        ready = _to_int(data.get("ready"))
+        enabled = _to_int(data.get("enabled"))
+
+        if present is None:
+            # PowerShell bundle 失败或 fast 模式没有 Get-Tpm 数据：
+            # 服务键只能证明"TPM 服务存在"，不能证明芯片状态，必须如实 unknown。
+            return HealthItem(key, label, "unknown", t("health.tpm.detail.failed"))
 
         if present == 0:
             return HealthItem(
@@ -1089,8 +1102,20 @@ def _collect_ps_bundle() -> dict[str, Any]:
         "catch { $c = $null }; [pscustomobject]@{ name = [string]$d.FriendlyName; "
         "temp = $(if ($c) { [int]$c.Temperature } else { -1 }); "
         "wear = $(if ($c) { [int]$c.Wear } else { -1 }) } }) } catch { $r.disks = @() }; "
-        "try { $r.phantom = @(Get-PnpDevice -PresentOnly:$false "
-        "-ErrorAction SilentlyContinue).Count } catch { $r.phantom = -1 }; "
+        # v0.9.29：幽灵设备 = 全部设备 - 在线设备。此前直接取
+        # -PresentOnly:$false 的 .Count（那是**全部**设备数，含在线），
+        # 把几百台在线设备当"幽灵设备"报告，语义完全错误。
+        "try { $all = @(Get-PnpDevice -PresentOnly:$false "
+        "-ErrorAction SilentlyContinue).Count; "
+        "$pres = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue).Count; "
+        "$r.phantom = [Math]::Max(0, $all - $pres) } catch { $r.phantom = -1 }; "
+        # v0.9.29：Get-Tpm 并入同一次 PowerShell 调用。此前 _check_tpm 在
+        # "快项"里单独冷启动 PowerShell（10s 超时），挤占 11s 慢项预算，
+        # 导致杀软/磁盘健康/幽灵设备被整体跳过。
+        "try { $t = Get-Tpm -ErrorAction Stop; "
+        "$r.tpm = [pscustomobject]@{ present = [int][bool]$t.TpmPresent; "
+        "ready = [int][bool]$t.TpmReady; enabled = [int][bool]$t.TpmEnabled } } "
+        "catch { $r.tpm = $null }; "
         "$r | ConvertTo-Json -Compress -Depth 4"
     )
     return _ps_json(script, timeout=PS_TIMEOUT)
@@ -1198,21 +1223,14 @@ def _check_phantom_devices(bundle: dict[str, Any]) -> HealthItem:
 
         count = _to_int(bundle.get("phantom"))
         if count is None or count < 0:
-            _code, out = _run(["pnputil.exe", "/enum-devices"], timeout=PS_TIMEOUT)
-            count = len(
-                [
-                    line
-                    for line in out.splitlines()
-                    if _INSTANCE_ID_RE.match(line.strip())
-                ]
+            # v0.9.29：测不出就如实 unknown。此前的 pnputil 回退枚举的也是
+            # **全部**设备（pnputil 默认只列在线设备），拿它冒充幽灵数同样错误。
+            return HealthItem(
+                key,
+                label,
+                "unknown",
+                t("health.phantom_devices.detail.unable"),
             )
-            if count == 0:
-                return HealthItem(
-                    key,
-                    label,
-                    "unknown",
-                    t("health.phantom_devices.detail.unable"),
-                )
         if count > 0:
             return HealthItem(
                 key,
@@ -1407,32 +1425,29 @@ def collect(fast: bool = False) -> HealthReport:
             )
         return HealthReport(items=items, generated=_now_text())
 
+    # v0.9.29：快/慢检查表改为 (key, label, fn) 三元组——异常兜底项保留
+    # **真实 key/label**（此前变成函数名或 "unknown"，破坏 16 项 key 契约）。
+    # TPM 移入慢项组（Get-Tpm 已并入 bundle，不再单独冷启动 PowerShell）。
     #: 快项：纯注册表读取 / 轻量磁盘统计，顺序执行
     quick_checks = (
-        _check_os_version,
-        _check_windows_update,
-        _check_pending_reboot,
-        _check_secure_boot,
-        _check_tpm,
-        _check_disk_space,
-        _check_smb1,
-        _check_insecure_guest,
-        _check_firewall,
-        _check_long_paths,
-        _check_hibernation,
+        ("os_version", t("health.os_version.label"), _check_os_version),
+        ("windows_update", t("health.windows_update.label"), _check_windows_update),
+        ("pending_reboot", t("health.pending_reboot.label"), _check_pending_reboot),
+        ("secure_boot", t("health.secure_boot.label"), _check_secure_boot),
+        ("disk_space", t("health.disk_space.label"), _check_disk_space),
+        ("smb1", t("health.smb1.label"), _check_smb1),
+        ("insecure_guest", t("health.insecure_guest.label"), _check_insecure_guest),
+        ("firewall", t("health.firewall.label"), _check_firewall),
+        ("long_paths", t("health.long_paths.label"), _check_long_paths),
+        ("hibernation", t("health.hibernation.label"), _check_hibernation),
     )
 
-    for check in quick_checks:
+    for key, label, check in quick_checks:
         try:
             item = check()
         except Exception as exc:  # noqa: BLE001 单项兜底
-            LOGGER.debug("%s 检查异常：%s", getattr(check, "__name__", check), exc)
-            item = HealthItem(
-                getattr(check, "__name__", "unknown"),
-                t("health.common.item_placeholder"),
-                "unknown",
-                t("health.common.check_failed"),
-            )
+            LOGGER.debug("%s 检查异常：%s", key, exc)
+            item = HealthItem(key, label, "unknown", t("health.common.check_failed"))
         items.append(item)
 
     # 慢项：合并成一次 PowerShell 调用 + 两个独立查询
@@ -1445,23 +1460,26 @@ def collect(fast: bool = False) -> HealthReport:
             bundle = {}
 
         slow_checks: tuple[Any, ...] = (
-            _check_devices,
-            _check_unexpected_shutdown,
-            lambda: _check_antivirus(bundle),
-            lambda: _check_phantom_devices(bundle),
-            lambda: _check_disk_health(bundle),
+            ("devices", t("health.devices.label"), _check_devices),
+            ("unexpected_shutdown", t("health.unexpected_shutdown.label"), _check_unexpected_shutdown),
+            ("antivirus", t("health.antivirus.label"), lambda: _check_antivirus(bundle)),
+            ("phantom_devices", t("health.phantom_devices.label"), lambda: _check_phantom_devices(bundle)),
+            ("disk_health", t("health.disk_health.label"), lambda: _check_disk_health(bundle)),
+            ("tpm", t("health.tpm.label"), lambda: _check_tpm(bundle)),
         )
     else:
         # fast 模式：慢项不执行，但保留条目并标注「已跳过」，避免误读为正常
         slow_checks = tuple(
             (
+                key,
+                label,
                 lambda k=key, lab=label: HealthItem(
                     k,
                     lab,
                     "unknown",
                     t("health.common.fast_skipped.detail"),
                     t("health.common.fast_skipped.advice"),
-                )
+                ),
             )
             for key, label in (
                 ("devices", t("health.devices.label")),
@@ -1469,10 +1487,11 @@ def collect(fast: bool = False) -> HealthReport:
                 ("antivirus", t("health.antivirus.label")),
                 ("phantom_devices", t("health.phantom_devices.label")),
                 ("disk_health", t("health.disk_health.label")),
+                ("tpm", t("health.tpm.label")),
             )
         )
 
-    for check in slow_checks:
+    for key, label, check in slow_checks:
         if time.monotonic() - started > SLOW_BUDGET_SECONDS:
             items.append(
                 HealthItem(
@@ -1486,16 +1505,14 @@ def collect(fast: bool = False) -> HealthReport:
         try:
             item = check()
         except Exception as exc:  # noqa: BLE001 单项兜底
-            LOGGER.debug("慢项检查异常：%s", exc)
-            item = HealthItem(
-                "unknown",
-                t("health.common.item_placeholder"),
-                "unknown",
-                t("health.common.check_failed"),
-            )
+            LOGGER.debug("慢项 %s 检查异常：%s", key, exc)
+            item = HealthItem(key, label, "unknown", t("health.common.check_failed"))
         items.append(item)
 
-    # 顺序整理：按体检项顺序稳定输出（上面的顺序已固定，这里仅保证 key 唯一）
+    # v0.9.29：按固定契约顺序稳定输出（快/慢分组执行不再影响显示顺序），
+    # 未列入契约的项（如 slow_skipped）排在最后；随后保证 key 唯一。
+    rank = {k: i for i, k in enumerate(HEALTH_ITEM_ORDER)}
+    items.sort(key=lambda it: rank.get(it.key, len(rank)))
     seen: set[str] = set()
     unique: list[HealthItem] = []
     for item in items:

@@ -37,10 +37,14 @@ import time
 from pathlib import Path
 from typing import Any, Iterator
 
-from .config import audit_path, history_path
+from .config import audit_path, file_lock, history_path
 
 #: 最多保留的会话数（防止文件无限膨胀）
 MAX_SESSIONS = 50
+
+#: audit.log 轮转阈值（v0.9.29）：超过即轮转为 audit.log.1，保留一代。
+#: 此前审计日志只追加、无上限，长期运行会无限增长。
+AUDIT_MAX_BYTES = 5 * 1024 * 1024
 
 
 def _now_iso() -> str:
@@ -49,47 +53,13 @@ def _now_iso() -> str:
 
 @contextlib.contextmanager
 def _history_lock() -> Iterator[None]:
-    """跨进程互斥（尽力而为：拿不到锁也继续执行，绝不阻塞清理流程）。
+    """历史读-改-写的跨进程互斥（v0.9.29 起委托通用 :func:`config.file_lock`）。
 
-    Windows 用 ``msvcrt.locking``（进程退出由内核自动释放，不会留下死锁）；
-    其它平台退化为无锁。锁文件为配置目录下的 ``history.lock``。
+    竞争时短重试（10×50ms），仍拿不到锁则告警后无锁继续——保持
+    "尽力而为、绝不阻塞清理流程"的既有契约，但不再静默放弃互斥。
     """
-    lock_path = history_path().with_name("history.lock")
-    fd: int | None = None
-    try:
-        lock_path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR)
-        if os.name == "nt":
-            import msvcrt
-
-            try:
-                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
-            except OSError:
-                # 已被其它进程持有：不等待，直接无锁继续
-                os.close(fd)
-                fd = None
-    except OSError:
-        if fd is not None:
-            try:
-                os.close(fd)
-            except OSError:
-                pass
-        fd = None
-    try:
+    with file_lock(history_path().with_name("history.lock")):
         yield
-    finally:
-        if fd is not None:
-            try:
-                if os.name == "nt":
-                    import msvcrt
-
-                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
-            except OSError:
-                pass
-            try:
-                os.close(fd)
-            except OSError:
-                pass
 
 
 def load_history() -> list[dict[str, Any]]:
@@ -103,7 +73,10 @@ def load_history() -> list[dict[str, Any]]:
         if not p.exists():
             return []
         data = json.loads(p.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
+    except ValueError:
+        # v0.9.29：JSONDecodeError 与 UnicodeDecodeError 都是 ValueError 子类。
+        # 此前只捕 JSONDecodeError，坏编码的历史文件会穿透并炸掉 append_session
+        # （删除已成功但会话没落盘）。现在统一走"备份 + 回退空历史"。
         try:
             p.rename(p.with_name(f"{p.name}.corrupt-{int(time.time())}"))
         except OSError:
@@ -146,7 +119,12 @@ def save_history(sessions: list[dict[str, Any]]) -> None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         data = json.dumps(sessions[-MAX_SESSIONS:], ensure_ascii=False, indent=2)
-        tmp.write_text(data, encoding="utf-8", errors="backslashreplace")
+        # v0.9.29：与 save_config 同口径，replace 前 flush+fsync，
+        # 避免断电/崩溃留下空文件（撤销能力一次性丢失）。
+        with tmp.open("w", encoding="utf-8", errors="backslashreplace") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(tmp, path)
     except Exception:  # noqa: BLE001 尽力而为：任何持久化失败都不得影响删除本身
         with contextlib.suppress(OSError):
@@ -173,10 +151,25 @@ def record_deletion_audit(
     转义，日志仍是纯文本可读），并按 docstring 的承诺把异常范围放宽。
     """
     try:
-        audit_path().parent.mkdir(parents=True, exist_ok=True)
-        with audit_path().open("a", encoding="utf-8", errors="backslashreplace") as f:
+        p = audit_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        _rotate_audit_if_needed(p)
+        with p.open("a", encoding="utf-8", errors="backslashreplace") as f:
             f.write(f"[{_now_iso()}] mode={mode} size={size} freed={freed} {path}\n")
     except Exception:  # noqa: BLE001 尽力而为，失败不报错（见 docstring）
+        pass
+
+
+def _rotate_audit_if_needed(p: Path) -> None:
+    """audit.log 超过 :data:`AUDIT_MAX_BYTES` 时轮转为 ``audit.log.1``（保留一代）。
+
+    v0.9.29：此前审计日志只追加、无轮转、无限增长。轮转失败静默忽略
+    （与"尽力而为"契约一致，绝不因日志问题影响删除流程）。
+    """
+    try:
+        if p.exists() and p.stat().st_size > AUDIT_MAX_BYTES:
+            os.replace(p, p.with_name(p.name + ".1"))
+    except OSError:
         pass
 
 

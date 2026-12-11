@@ -59,7 +59,7 @@ from .commands import (
     _cmd_validate_rules,
     _relaunch_as_admin,
 )
-from .config import load_config, resolve_workers, save_config
+from .config import load_config, resolve_workers
 from .console import dim, red, yellow
 from .engine import CleanMode, delete_targets, empty_recycle_bin, recycle_available
 from .menu import (  # 从 menu 导入所有需要的交互函数，包括 _filters_from_args
@@ -168,7 +168,7 @@ def _build_parser() -> argparse.ArgumentParser:
     clean_group.add_argument("--clean", metavar="KEY[,KEY...]",
                             help="直接清理指定分类（如 system_temp,web_cache；支持 recycle_bin）")
     clean_group.add_argument("--all", action="store_true",
-                            help="选中所有非高风险分类（默认不含回收站、下载类等需单独确认的分类）")
+                            help="选中所有非高风险分类（加 --risky 时含高风险；默认不含回收站、下载类等需单独确认的分类）")
     clean_group.add_argument("--exclude", metavar="KEY[,KEY...]",
                             help="与 --all/--clean 联用：排除指定分类")
     clean_group.add_argument("--dry-run", action="store_true", help="只预览，不真正删除")
@@ -275,12 +275,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.show_config:
-        try:
-            path = save_config(load_config())
-        except OSError as exc:
-            _echo(red(f"保存配置失败: {exc}"))
-            return 1
-        _echo(f"配置文件: {path}")
+        # v0.9.29：纯只读。此前会先 save_config（首次运行即落盘），
+        # "查看配置"不该有写副作用。
+        from .config import config_path
+
+        path = config_path()
+        suffix = "" if path.exists() else "（尚未写入，以下为默认值）"
+        _echo(f"配置文件: {path}{suffix}")
         _echo(json.dumps(load_config(), ensure_ascii=False, indent=2))
         return 0
 
@@ -385,7 +386,7 @@ def main(argv: list[str] | None = None) -> int:
                 on_category_done=progress.category_done if show_progress else None,
             )
         except KeyboardInterrupt:
-            progress.finish([])
+            progress.abort()  # v0.9.29：取消时清行，不打"扫描完成：0 个目标"
             print()
             _echo(yellow("已取消扫描（Ctrl+C），未做任何修改。"))
             return EXIT_INTERRUPTED

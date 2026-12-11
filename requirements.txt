@@ -1,5 +1,9 @@
-# 运行时依赖（v0.9.4 起 send2trash 为**必需依赖**：删除默认进回收站、可恢复）
+# 运行时依赖（与 pyproject.toml 的 [project].dependencies 保持一致，有测试守护）
+# v0.9.4 起 send2trash 为**必需依赖**：删除默认进回收站、可恢复
 send2trash>=1.8
+# v0.9.19 起 psutil 为**必需依赖**：skip_if_in_use 占用保护依赖它读取进程
+# exe/cmdline/open_files；缺失时占用保护失效（v0.9.29 补齐本文件的遗漏）
+psutil>=5.9
 
 # 安装方式（推荐用 pyproject，而不是手动装 requirements）：
 #   pip install -e .            # 运行时

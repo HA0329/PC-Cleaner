@@ -31,6 +31,7 @@ import threading
 import time
 from typing import Any, Literal, TextIO
 
+from . import console
 from .console import (
     _ANSI,
     bold,
@@ -98,11 +99,26 @@ def _is_tty(stream: TextIO) -> bool:
         return False
 
 
+def _console_output_cp() -> int:
+    """Windows 控制台输出代码页（查询失败返回 0）。独立函数便于测试打桩。"""
+    try:
+        import ctypes
+
+        return int(ctypes.windll.kernel32.GetConsoleOutputCP())
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 def _supports_unicode(stream: TextIO) -> bool:
     """流能否安全输出 Unicode 符号（Braille 加载帧、█ 进度块）。
 
-    无法判断编码时按"不支持"处理，回退 ASCII，避免在 cp936 控制台抛
-    ``UnicodeEncodeError`` 或显示成方块。
+    无法判断编码时按"不支持"处理，回退 ASCII，避免在老控制台显示成方块。
+
+    v0.9.29：console 在 import 时把真实流强制 reconfigure 成 UTF-8，
+    ``stream.encoding`` 恒为 utf-8，**不再反映真实控制台能力**——老控制台
+    （无 VT、非 65001 代码页）的 ASCII 回退此前永不触发。现在对真实
+    stdout/stderr 追加终端能力判定：VT 启用成功 / Windows Terminal /
+    输出代码页 65001 才出 Unicode；注入的测试流信任其声明的编码。
     """
     encoding = getattr(stream, "encoding", None)
     if not encoding:
@@ -111,7 +127,15 @@ def _supports_unicode(stream: TextIO) -> bool:
         "⠋█✓".encode(encoding)
     except (UnicodeEncodeError, LookupError):
         return False
-    return True
+    if sys.platform != "win32":
+        return True
+    if stream is not sys.stdout and stream is not sys.stderr:
+        return True  # 注入流（测试/嵌入）：信任其声明的编码
+    if console._ANSI:
+        return True  # VT 处理启用成功（现代控制台）
+    if os.environ.get("WT_SESSION") or os.environ.get("ConEmuANSI") == "ON":
+        return True
+    return _console_output_cp() == 65001
 
 
 def _format_duration(seconds: float) -> str:
@@ -458,6 +482,18 @@ class ScanProgressDisplay:
         if remaining < 0.5:
             return ""
         return _format_duration(remaining)
+
+    def abort(self) -> None:
+        """取消扫描时清行收尾（v0.9.29），**不打"扫描完成"汇总**。
+
+        此前 Ctrl+C 路径调用 ``finish([])``，会打印"扫描完成：找到 0 个目标"，
+        与紧随其后的"已取消扫描"自相矛盾。
+        """
+        if not self.enabled:
+            return
+        self._stream.write("\r" + _ERASE_TO_EOL)
+        self._stream.flush()
+        self._last_update = ""
 
     def finish(self, results: list) -> None:
         """扫描完成时调用，输出最终汇总信息。

@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+import time
 import unicodedata
 from typing import Any
 
@@ -80,29 +81,35 @@ def enable_ansi() -> bool:
 
 _ANSI = enable_ansi()
 
-#: 终端宽度检测
+#: 终端宽度检测（v0.9.29：TTL 缓存。此前永久缓存，窗口缩放后表格错位；
+#: reset_terminal_width 存在却全项目零调用。1s TTL 兼顾进度逐行渲染的性能）
 _TERMINAL_WIDTH: int | None = None
+_TERMINAL_WIDTH_TIME: float = 0.0
+_WIDTH_TTL_SECONDS = 1.0
 
 #: 匹配 ANSI CSI 转义序列（SGR 颜色、清除行尾等）
 _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 
 def get_terminal_width() -> int:
-    """获取当前终端宽度，缓存结果。"""
-    global _TERMINAL_WIDTH
-    if _TERMINAL_WIDTH is not None:
+    """获取当前终端宽度（1s TTL 缓存，过期自动重新查询）。"""
+    global _TERMINAL_WIDTH, _TERMINAL_WIDTH_TIME
+    now = time.monotonic()
+    if _TERMINAL_WIDTH is not None and (now - _TERMINAL_WIDTH_TIME) < _WIDTH_TTL_SECONDS:
         return _TERMINAL_WIDTH
     try:
         _TERMINAL_WIDTH = os.get_terminal_size().columns
     except (OSError, ValueError):
         _TERMINAL_WIDTH = 80
+    _TERMINAL_WIDTH_TIME = now
     return _TERMINAL_WIDTH
 
 
 def reset_terminal_width() -> None:
-    """重置终端宽度缓存（窗口大小变化后调用）。"""
-    global _TERMINAL_WIDTH
+    """重置终端宽度缓存（窗口大小变化后 / 菜单每轮开始时调用）。"""
+    global _TERMINAL_WIDTH, _TERMINAL_WIDTH_TIME
     _TERMINAL_WIDTH = None
+    _TERMINAL_WIDTH_TIME = 0.0
 
 
 def style(text: str, code: str) -> str:

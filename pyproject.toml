@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pc-junk-cleaner"
-version = "0.9.27"
+version = "0.9.29"
 description = "为个人电脑定制的安全垃圾清理工具 (Windows 优先)"
 readme = "README.md"
 license = { text = "MIT" }
@@ -41,7 +41,9 @@ dev = ["pytest>=7", "pytest-cov>=5", "ruff>=0.6", "mypy>=1.10"]
 all = ["pytest>=7", "pytest-cov>=5", "ruff>=0.6", "mypy>=1.10"]
 
 [project.scripts]
-pc-junk-cleaner = "pc_cleaner.cli:main"
+# v0.9.29：入口改经 __main__ 的版本/平台门禁（此前直指 cli:main，
+# 旧解释器/非 Windows 上装完直接崩栈而不是中文提示）
+pc-junk-cleaner = "pc_cleaner.__main__:main"
 
 [tool.setuptools.packages.find]
 include = ["pc_cleaner*"]

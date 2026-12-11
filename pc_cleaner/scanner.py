@@ -159,10 +159,40 @@ def is_reparse_point(path: Path) -> bool:
         return True  # 无法判断时保守视为链接，避免误删
     try:
         st = os.lstat(path)
-    except OSError:
+    except FileNotFoundError:
+        # v0.9.29：路径不存在不是链接——交给下游 exists/vanished 语义处理。
+        # 若保守返 True，引擎会把"扫描后消失的目标"误报成"拒绝删除链接"→ failed。
         return False
+    except OSError:
+        # v0.9.29：其它错误（权限等）无法判断时保守视为链接，与 is_symlink
+        # 分支同一口径（此前返 False，两处语义不一致）。
+        return True
     # FILE_ATTRIBUTE_REPARSE_POINT = 0x400（Windows）
     return bool(getattr(st, "st_file_attributes", 0) & 0x400)
+
+
+def _base_scannable(base: Path, is_protected, *, allow_file: bool = False) -> bool:
+    """统一的扫描入口检查（v0.9.28）：存在、类型正确、非重解析点、非受保护。
+
+    此前只有 clear_dir / delete_dir / find_dirs 检查根目录的重解析点，
+    glob_files / files_by_rule / zero_byte_files / compact_db / empty_dirs /
+    broken_shortcuts / glob_dirs 只查 ``is_dir()``（**跟随链接**）：base 是
+    junction / 符号链接时会顺着链接扫进**链接目标**，与 SECURITY.md
+    「不跟随符号链接 / junction」的承诺冲突。现在全部 handler 复用本函数。
+
+    ``allow_file=True`` 供 glob_files 使用（v0.9.10 起 base 可以是单个文件）。
+    """
+    try:
+        if is_reparse_point(base):
+            return False
+        if allow_file:
+            if not (base.is_dir() or base.is_file()):
+                return False
+        elif not base.is_dir():
+            return False
+    except OSError:
+        return False
+    return not is_protected(base)
 
 
 # ===========================================================================
@@ -298,6 +328,12 @@ def make_protect_check(user_patterns: list[str] | None = None):
         # 若命中的名称模式同时也能在白名单根自身的组件序列里匹配到，说明它只是在
         # "解释"白名单根本身（如 windows\temp），忽略之；否则视为真正的保护命中。
         if is_within_clear_root(target):
+            # v0.9.29：用户显式的绝对前缀保护优先于白名单放行。此前白名单根
+            # 内无组件命中就提前 return False，绝对前缀匹配根本走不到——
+            # 用户在 protected_paths 写 "%TEMP%/keepme" 会被扫描器与引擎双双无视。
+            for pattern in prefixes:
+                if target == pattern or target.startswith(pattern + os.sep):
+                    return True
             if not name_hit:
                 return False
             root_tokens = _clear_root_components(target)
@@ -839,7 +875,9 @@ def _scan_glob_dirs(
     targets: list[Target] = []
     seen_targets: set[str] = set()
     for base in bases:
-        if not base.exists():
+        # v0.9.28：base 自身是 junction/受保护目录时不扫（此前只查 exists，
+        # _safe_glob 会跟随根链接枚举链接目标的子项）。
+        if not _base_scannable(base, is_protected):
             continue
         # v0.9.10：glob 不会产出起点目录自身，若 base 自己就匹配 pattern
         # （如 pattern="*" 且意图是清空该目录下的所有层），先补上 base 本身，
@@ -889,7 +927,9 @@ def _scan_glob_files(
     if not base_str:
         return []
     base = expand_path(base_str)
-    if not base.exists():
+    # v0.9.28：base 可以是目录或单个文件（v0.9.10），但一律不得是
+    # junction/符号链接或受保护路径（此前只查 exists，会跟随根链接）。
+    if not _base_scannable(base, is_protected, allow_file=True):
         return []
     # v0.9.3：pattern 必须显式给出（缺省 "*" 会误删整个 base 下的文件）
     pattern = spec.get("pattern")
@@ -1023,7 +1063,9 @@ def _scan_files_by_rule(
     if not base_str:
         return []
     base = expand_path(base_str)
-    if not base.exists() or not base.is_dir():
+    # v0.9.28：根目录重解析点/保护检查与其它 handler 统一（此前只查 is_dir，
+    # 会跟随 junction 扫进链接目标）。
+    if not _base_scannable(base, is_protected):
         return []
     label = spec.get("label", "")
     min_size_bytes = int(spec.get("min_size_mb", 0) or 0) * 1024 * 1024
@@ -1031,8 +1073,17 @@ def _scan_files_by_rule(
     ext_filter = _parse_ext_set(spec)
     pattern = spec.get("pattern")
 
+    # v0.9.28：支持 recursive（默认 True，与 broken_shortcuts 同一字段语义）。
+    # downloads 规则承诺"不递归、不碰子目录"，此前 _walk_dir 无深度限制会全树
+    # 遍历，与规则文案矛盾；显式 recursive=false 时只取根目录层的文件。
+    recursive = bool(spec.get("recursive", True))
+    walk_depth = None if recursive else 0
     # 使用 _walk_dir 生成所有文件路径，传入空集合以不跳过任何子目录（确保完整覆盖）
-    file_paths = (child for child, is_dir in _walk_dir(base, is_protected, skip_names=set()) if not is_dir)
+    file_paths = (
+        child
+        for child, is_dir in _walk_dir(base, is_protected, skip_names=set(), max_depth=walk_depth)
+        if not is_dir
+    )
 
     # 复用公共过滤函数
     targets = _filter_and_build_file_targets(
@@ -1064,9 +1115,8 @@ def _scan_empty_dirs(
     if not base_str:
         return []
     base = expand_path(base_str)
-    if not base.exists() or not base.is_dir():
-        return []
-    if is_protected(base):
+    # v0.9.28：统一入口检查（此前缺根重解析点判定，junction 会被跟随）。
+    if not _base_scannable(base, is_protected):
         return []
     label = spec.get("label", "")
     min_age_days = int(spec.get("min_age_days", 0) or 0)
@@ -1129,7 +1179,8 @@ def _scan_zero_byte_files(
     if not base_str:
         return []
     base = expand_path(base_str)
-    if not base.exists() or not base.is_dir():
+    # v0.9.28：统一入口检查（此前缺根重解析点/保护判定）。
+    if not _base_scannable(base, is_protected):
         return []
     label = spec.get("label", "")
     older_than_secs = int(spec.get("older_than_days", 0) or 0) * 86400
@@ -1171,9 +1222,13 @@ def _sqlite_reclaimable(path: Path) -> int:
     通常只回收几个百分点的空闲页。只读打开，失败返回 0。
     """
     import sqlite3
+    from urllib.parse import quote
 
     try:
-        con = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+        # v0.9.29：URI 必须转义 ?/#/% 等字符，否则文件名含这些字符时
+        # connect 静默失败 → compact 目标漏报（此前直接拼 as_posix）。
+        uri = "file:" + quote(path.as_posix(), safe="/:") + "?mode=ro"
+        con = sqlite3.connect(uri, uri=True)
         try:
             page = con.execute("PRAGMA page_size").fetchone()
             free = con.execute("PRAGMA freelist_count").fetchone()
@@ -1240,7 +1295,8 @@ def _scan_broken_shortcuts(
     targets: list[Target] = []
     seen_targets: set[str] = set()
     for base in bases:
-        if not base.exists() or not base.is_dir():
+        # v0.9.28：base 是 junction/受保护目录时不扫（此前只查 exists/is_dir）。
+        if not _base_scannable(base, is_protected):
             continue
         candidates = (
             _iter_files_no_reparse(base, pattern)
@@ -1307,7 +1363,8 @@ def _scan_compact_db(
     if not base_str:
         return []
     base = expand_path(base_str)
-    if not base.exists() or not base.is_dir():
+    # v0.9.28：统一入口检查（此前缺根重解析点/保护判定，junction 会被跟随）。
+    if not _base_scannable(base, is_protected):
         return []
     pattern = spec.get("pattern")
     if not pattern:
@@ -1437,6 +1494,9 @@ def _collect_spec_targets(
     seen: set[str] = set()
     collected: list[Target] = []
     for target_spec in spec.get("targets", []):
+        # v0.9.29：校验失败的自定义目标只供 --validate-rules 展示，绝不扫描
+        if target_spec.get("_invalid"):
+            continue
         ttype = target_spec.get("type")
         # find_dirs 特殊处理，传入 max_depth
         if ttype == "find_dirs":
@@ -1514,6 +1574,11 @@ def scan_spec(
         note=str(spec.get("note") or ""),
         group=str(spec.get("group") or category_group(key)),
     )
+
+    # v0.9.29：校验失败的自定义分类只供 --validate-rules 展示，绝不扫描
+    if spec.get("_invalid"):
+        result.scanned = True
+        return result
 
     if on_progress:
         on_progress(label, progress_idx, progress_total)

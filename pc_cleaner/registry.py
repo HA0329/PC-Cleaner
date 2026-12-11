@@ -253,20 +253,43 @@ def _is_absolute_path(text: str) -> bool:
     return bool(_EXE_RE.match(text))
 
 
+def _path_exists(path: str) -> bool:
+    """路径存在性探测的薄包装，便于测试替换而不污染全局 os.path。"""
+    return os.path.exists(path)
+
+
 def _drive_available(path: str) -> bool:
-    """路径所在卷当前是否可访问（离线盘上的软件不算残留）。"""
+    """路径所在卷当前是否可访问（离线盘上的软件不算残留）。
+
+    v0.9.29：网络盘/无根目录用 GetDriveTypeW 判定，不再 exists 探测
+    （断开的映射网络盘 SMB 超时可达数秒/次）。
+    """
     try:
         drive, _ = os.path.splitdrive(path)
         if not drive:
             return True
-        return os.path.exists(drive + os.sep)
+        from .env import remote_or_missing_drive
+
+        if remote_or_missing_drive(drive):
+            return False
+        return _path_exists(drive + os.sep)
     except OSError:
         return False
 
 
 def _exists_safe(path: str) -> bool:
     try:
-        return os.path.exists(path)
+        # v0.9.29：网络盘上的文件不做 exists 探测（SMB 超时）；
+        # 调用方随后的 _drive_available 会把它按"卷不可用"处理。
+        if path.startswith("\\\\"):
+            return False
+        drive, _ = os.path.splitdrive(path)
+        if drive:
+            from .env import remote_or_missing_drive
+
+            if remote_or_missing_drive(drive):
+                return False
+        return _path_exists(path)
     except OSError:
         return False
 

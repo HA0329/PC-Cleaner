@@ -34,6 +34,7 @@ from .console import (
     green,
     pad_cjk,
     red,
+    reset_terminal_width,
     truncate_path,
     yellow,
 )
@@ -763,17 +764,26 @@ def _split_choice_tokens(raw: str) -> list[str]:
     return [t.strip().lower() for t in norm.replace(",", " ").split() if t.strip()]
 
 
-def _expand_range(tok: str, n: int) -> list[int]:
-    """把 ``2-5`` 这类区间 token 展开为编号列表；非法 token 返回空列表。"""
+def _expand_range(tok: str, n: int, warnings: list[str] | None = None) -> list[int]:
+    """把 ``2-5`` 这类区间 token 展开为编号列表；非法 token 返回空列表。
+
+    v0.9.29：越界钳制不再静默——给出 ``warnings`` 列表时记录展开结果，
+    由调用方回显（此前 ``1-999`` 会被静默当成全选）。
+    """
     if "-" not in tok:
         return []
     left, _, right = tok.partition("-")
     if not left.isdigit() or not right.isdigit():
+        if warnings is not None:
+            warnings.append(f"无法识别的区间: {tok}")
         return []
     lo, hi = int(left), int(right)
     if lo > hi:
         lo, hi = hi, lo
-    return [i for i in range(max(lo, 1), min(hi, n) + 1)]
+    lo_eff, hi_eff = max(lo, 1), min(hi, n)
+    if warnings is not None and (lo_eff != lo or hi_eff != hi):
+        warnings.append(f"区间 {tok} 超出有效编号，已按 {lo_eff}-{hi_eff} 展开")
+    return list(range(lo_eff, hi_eff + 1))
 
 
 def _parse_selection(raw: str, n: int) -> dict[str, Any]:
@@ -785,7 +795,11 @@ def _parse_selection(raw: str, n: int) -> dict[str, Any]:
     - ``all``（``all/a/*``）表示选择全部；``none``（``none/n/0``）表示清空。
     """
     tokens = _split_choice_tokens(raw)
-    out: dict[str, Any] = {"all": False, "none": False, "recycle": False, "indexes": set()}
+    out: dict[str, Any] = {
+        "all": False, "none": False, "recycle": False, "indexes": set(),
+        # v0.9.29：非法 token / 越界区间不再静默丢弃，收集警告由菜单回显
+        "warnings": [],
+    }
     if not tokens:
         return out
     for tok in tokens:
@@ -799,8 +813,12 @@ def _parse_selection(raw: str, n: int) -> dict[str, Any]:
             idx = int(tok)
             if 1 <= idx <= n:
                 out["indexes"].add(idx)
+            else:
+                out["warnings"].append(f"编号 {idx} 超出范围（1-{n}），已忽略")
         elif "-" in tok:
-            out["indexes"].update(_expand_range(tok, n))
+            out["indexes"].update(_expand_range(tok, n, out["warnings"]))
+        else:
+            out["warnings"].append(f"已忽略无法识别的输入: {tok}")
     # none（0/n）优先：清空选择；除非同时给了 all（矛盾输入时以 all 为准）
     if out["none"] and not out["all"]:
         out["indexes"] = set()
@@ -947,6 +965,34 @@ def _print_target_basket(
         _echo(dim("  尚未选择目标；输入分类编号进入该分类逐项勾选。"))
     _echo(dim("  输入分类编号进入勾选；也可直接输入 1.2,3.4（分类.目标）。"))
     _echo(dim("  0=清空；回车/done=完成；q=返回菜单。"))
+
+
+def _select_targets_for_category(
+    ores: CategoryResult, sort_by: str = "size_desc"
+) -> CategoryResult | None:
+    """``o <分类编号>`` 的单分类目标选择（v0.9.28 从主循环抽出）。
+
+    修复：原主循环里的 ``input()`` 未捕获 EOF / Ctrl+C，管道输入耗尽或用户
+    中断时直接 traceback 崩溃（篮子循环 ``_target_basket_loop`` 有捕获，此处
+    遗漏）。现在与篮子循环同一口径：取消选择、返回 None，由调用方回到菜单。
+    只构造子集，不执行删除；风险确认仍由 ``_run_clean_flow`` 负责。
+    """
+    _print_detail_for_category(ores, sort_by)
+    try:
+        target_raw = input(
+            "  输入要清理的目标编号（all=全部，0/回车=取消）: "
+        ).strip()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        _echo(dim("  已取消目标选择。"))
+        return None
+    if not target_raw:
+        _echo(dim("  已取消目标选择。"))
+        return None
+    subset = _subset_category(ores, target_raw, sort_by)
+    if subset is None:
+        _echo(dim("  未选择任何目标。"))
+    return subset
 
 
 def _target_basket_loop(
@@ -1262,8 +1308,22 @@ def _run_clean_flow(
     # 非 TTY 时自动静默，因此管道 / Agent 调用不受影响。
     cleaner = CleanProgressDisplay(enabled=not dry_run, mode=mode.value)
     audit_log = None
+    # v0.9.28：历史只记录**实际删除/回收成功**的目标（经 audit 回调收集），
+    # 不再把全部计划目标写进会话——中断/失败/占用跳过/扫描后消失的目标从未
+    # 被删，旧写法会让 --undo-last 对从未删除的文件报"回收站无记录"，误导
+    # 用户以为数据丢了。audit 的 mode_name 为 recycle/permanent 才算成功执行。
+    processed_targets: list[dict[str, Any]] = []
+    action_by_path = {str(t.path): t.action.value for t in targets}
     if enable_history or cleaner.enabled:
         def audit_log(path, size, mode_name, freed=0) -> None:
+            if mode_name in ("recycle", "permanent"):
+                processed_targets.append(
+                    {
+                        "path": str(path),
+                        "size": size,
+                        "action": action_by_path.get(str(path), "delete"),
+                    }
+                )
             if enable_history:
                 record_deletion_audit(path, size, mode_name, freed)
             cleaner.record(path, size, mode_name, freed)
@@ -1302,12 +1362,12 @@ def _run_clean_flow(
         cleaner.finish(None)
 
         if empty_bin:
-            before_bin = recycle_bin_size() if sys.platform == "win32" else 0
             bin_res = empty_recycle_bin()
             result["empty_bin_result"] = bin_res
-            after_bin = recycle_bin_size() if sys.platform == "win32" else 0
-            # 清空回收站释放的空间单独计入，让"释放约 X"更真实
-            result["freed"] += max(before_bin - after_bin, 0)
+            # v0.9.28：引擎已在清空前后实测体积差并如实返回 freed，
+            # 这里直接采用，不再重复枚举回收站（旧写法引擎侧 freed 恒 0，
+            # JSON 路径拿到的 recycle_bin.freed 永远是 0）。
+            result["freed"] += int(bin_res.get("freed", 0))
             # v0.9.3：清空失败不再谎报"完成"（engine 返回 failed=1 时此前被忽略）
             if bin_res.get("failed"):
                 result["failed"] += 1
@@ -1328,14 +1388,8 @@ def _run_clean_flow(
                 freed=result["freed"],
                 categories=[r.key for r in selected]
                 + (["recycle_bin"] if empty_bin else []),
-                targets=[
-                    {
-                        "path": str(t.path),
-                        "size": t.size,
-                        "action": t.action.value,
-                    }
-                    for t in targets
-                ],
+                # v0.9.28：只记实际成功执行的目标（见上方 processed_targets）
+                targets=processed_targets,
                 note="shred" if shred else "",
             )
             append_session(session)
@@ -1373,8 +1427,9 @@ def _scan_for_menu(
             workers=workers,
         )
     except KeyboardInterrupt:
-        # 终止进度行，避免提示语跟在半行进度后面
-        progress.finish([])
+        # 终止进度行，避免提示语跟在半行进度后面。
+        # v0.9.29：用 abort() 清行，不再 finish([]) 打印"扫描完成：找到 0 个目标"
+        progress.abort()
         print()
         _echo(yellow("已取消扫描（Ctrl+C），未做任何修改。"))
         return None, EXIT_INTERRUPTED
@@ -1434,6 +1489,8 @@ def _interactive(
     # 重新扫描、重新计算编号并重画表格，编号与 results 永远一致。
     refresh_requested = False
     while True:
+        # v0.9.29：每轮刷新终端宽度缓存（窗口缩放后表格不再错位）
+        reset_terminal_width()
         # 热重载：每轮重新读取配置与 rules.json，修改无需重启即可生效
         cfg = load_config()
         specs = get_enabled_category_specs(cfg, deep=deep)
@@ -1517,7 +1574,7 @@ def _interactive(
                 _echo(dim("    编号 如 1,3-5   选择要清理的分类（逗号/区间分隔，可多选）"))
                 _echo(dim("    o               跨分类逐项目标勾选（0 清空，回车完成）"))
                 _echo(dim("    o <编号>        只处理指定分类下的部分目标"))
-                _echo(dim("    all / a         选中所有非高风险分类（不含回收站和下载类等单独确认项）"))
+                _echo(dim("    all / a         选中当前显示的全部分类（不含下载类等单独确认项；x 显示高风险时含高风险，需完整 yes 确认）"))
                 _echo(dim("    r               连回收站一起清空（不可恢复）"))
                 _echo(dim("    p               一键推荐清理（安全项 + 常用缓存）"))
                 _echo(dim("    D（大写）       切换深度模式并重新扫描（含 Office/Adobe/开发缓存）"))
@@ -1674,16 +1731,8 @@ def _interactive(
                     _echo(red("  分类编号超出范围。"))
                     continue
                 ores = results[rows[oi - 1]]
-                _print_detail_for_category(ores, sort_by)
-                target_raw = input(
-                    "  输入要清理的目标编号（all=全部，0/回车=取消）: "
-                ).strip()
-                if not target_raw:
-                    _echo(dim("  已取消目标选择。"))
-                    continue
-                subset = _subset_category(ores, target_raw, sort_by)
+                subset = _select_targets_for_category(ores, sort_by)
                 if subset is None:
-                    _echo(dim("  未选择任何目标。"))
                     continue
                 selected = [subset]
                 compact_preview = False
@@ -1691,6 +1740,8 @@ def _interactive(
 
             # 分类选择：编号 / 区间 / all / r（回收站）
             sel = _parse_selection(choice, n)
+            for w in sel.get("warnings", []):
+                _echo(yellow(f"  {w}"))
             if sel["none"] and not sel["all"] and not sel["indexes"] and not sel["recycle"]:
                 selected = []
                 empty_bin = False

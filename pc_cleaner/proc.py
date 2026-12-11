@@ -85,10 +85,12 @@ _open_files_cache: list[tuple[int, str, list[str]]] | None = None
 _open_files_cache_time: float = 0.0
 _powershell_probed: bool = False
 _powershell_path: str | None = None
+#: 8.3 短名 → 长名折叠结果缓存（v0.9.29，GetLongPathNameW 纯本地调用）
+_long_path_memo: dict[str, str] = {}
 
 
 def clear_cache() -> None:
-    """清空进程缓存（进程快照 / open_files / powershell 探测，测试用）。"""
+    """清空进程缓存（进程快照 / open_files / powershell 探测 / 长名 memo，测试用）。"""
     global _snapshot_cache, _snapshot_cache_time
     global _open_files_cache, _open_files_cache_time
     global _powershell_probed, _powershell_path
@@ -99,7 +101,34 @@ def clear_cache() -> None:
     _open_files_cache_time = 0.0
     _powershell_probed = False
     _powershell_path = None
+    _long_path_memo.clear()
     logger.debug("进程缓存已清空")
+
+
+def _expand_long_path(p: str) -> str:
+    """最佳努力折叠 8.3 短名（GetLongPathNameW，带 memo；失败原样返回）。
+
+    v0.9.29：进程 exe/cmdline 可能用短名（ADMINI~1）而清理目标用长名
+    （或反之），不折叠就永远匹配不上，占用保护漏报。纯本地 API，
+    不发起网络 I/O；非 Windows 原样返回。
+    """
+    if not p or os.name != "nt":
+        return p
+    cached = _long_path_memo.get(p)
+    if cached is not None:
+        return cached
+    out = p
+    try:
+        import ctypes
+
+        buf = ctypes.create_unicode_buffer(32768)
+        n = ctypes.windll.kernel32.GetLongPathNameW(p, buf, 32768)
+        if 0 < n < 32768:
+            out = os.path.normcase(buf.value)
+    except Exception:  # noqa: BLE001 折叠失败保持原样，不影响匹配主流程
+        pass
+    _long_path_memo[p] = out
+    return out
 
 
 # ===========================================================================
@@ -378,11 +407,17 @@ def _snapshot_via_psutil() -> list[dict[str, Any]]:
     return out
 
 
-def process_snapshot() -> list[dict[str, Any]]:
-    """返回 ``[{"pid": int, "name": str, "exe": str, "cmdline": str}]``；失败返回 []。
+def process_snapshot(max_age: float | None = None) -> list[dict[str, Any]]:
+    """返回 ``[{"pid": int, "name": str, "exe": str, "cmdline": str, ...}]``；失败返回 []。
 
     带 60 秒模块级缓存，因此一次扫描内 PowerShell 只会被调用一次。
     非 Windows 直接返回 []。
+
+    v0.9.29：
+    - ``max_age``：调用方可要求更新鲜的快照（删除阶段传 5s，避免 60s 缓存
+      漏掉期间新起的进程）；None 沿用默认 TTL。
+    - 快照生成时**一次性预解析** cmdline token 与 exe 规范化（``_tokens`` /
+      ``_exe_norm``），匹配阶段不再对每个目标重复 split 全部进程命令行。
     """
     global _snapshot_cache, _snapshot_cache_time
 
@@ -390,7 +425,8 @@ def process_snapshot() -> list[dict[str, Any]]:
         return []
 
     now = time.monotonic()
-    if _snapshot_cache is not None and (now - _snapshot_cache_time) < _CACHE_TTL_SECONDS:
+    ttl = _CACHE_TTL_SECONDS if max_age is None else max(0.0, min(_CACHE_TTL_SECONDS, max_age))
+    if _snapshot_cache is not None and (now - _snapshot_cache_time) < ttl:
         return [dict(item) for item in _snapshot_cache]
 
     try:
@@ -401,6 +437,17 @@ def process_snapshot() -> list[dict[str, Any]]:
         logger.debug("进程快照失败：%r", exc)
         snapshot = []
 
+    for item in snapshot:
+        try:
+            item["_exe_norm"] = _norm_path(item.get("exe") or "")
+            item["_tokens"] = [
+                _norm_path(tok)
+                for tok in _split_windows_cmdline(item.get("cmdline") or "")
+            ]
+        except Exception:  # noqa: BLE001 单个进程解析失败不影响整批
+            item.setdefault("_exe_norm", "")
+            item.setdefault("_tokens", [])
+
     _snapshot_cache = snapshot
     _snapshot_cache_time = time.monotonic()
     logger.debug("进程快照完成：%d 个进程（psutil=%s）", len(snapshot), _psutil is not None)
@@ -410,11 +457,11 @@ def process_snapshot() -> list[dict[str, Any]]:
 # ===========================================================================
 # psutil open_files 补充检测
 # ===========================================================================
-def _open_file_owners() -> list[tuple[int, str, list[str]]]:
+def _open_file_owners(max_age: float | None = None) -> list[tuple[int, str, list[str]]]:
     """返回 ``[(pid, name, [已规范化打开文件路径, ...]), ...]``，带 60 秒缓存。
 
     仅在 psutil 可用时有意义；逐进程异常全部吞掉（``open_files()`` 在 Windows
-    上对系统进程常报 AccessDenied）。
+    上对系统进程常报 AccessDenied）。``max_age`` 语义同 :func:`process_snapshot`。
     """
     global _open_files_cache, _open_files_cache_time
 
@@ -422,7 +469,8 @@ def _open_file_owners() -> list[tuple[int, str, list[str]]]:
         return []
 
     now = time.monotonic()
-    if _open_files_cache is not None and (now - _open_files_cache_time) < _CACHE_TTL_SECONDS:
+    ttl = _CACHE_TTL_SECONDS if max_age is None else max(0.0, min(_CACHE_TTL_SECONDS, max_age))
+    if _open_files_cache is not None and (now - _open_files_cache_time) < ttl:
         return [(pid, name, list(paths)) for pid, name, paths in _open_files_cache]
 
     owners: list[tuple[int, str, list[str]]] = []
@@ -457,12 +505,30 @@ def _open_file_owners() -> list[tuple[int, str, list[str]]]:
 # 占用判断
 # ===========================================================================
 def _process_uses(proc: dict[str, Any], target: str) -> bool:
-    """单个进程的 exe 或 cmdline 任一 token 是否落在 target 之下。"""
-    exe = _norm_path(proc.get("exe") or "")
+    """单个进程的 exe 或 cmdline 任一 token 是否落在 target 之下。
+
+    v0.9.29：优先用快照预解析的 ``_exe_norm`` / ``_tokens``（不再逐目标
+    重复 split）；原始匹配失败且候选与目标同盘符时，再做 8.3 短名折叠
+    （GetLongPathNameW，带 memo），覆盖"进程短名 vs 目标长名"的漏报。
+    """
+    exe = proc.get("_exe_norm")
+    if exe is None:
+        exe = _norm_path(proc.get("exe") or "")
     if _is_within(exe, target):
         return True
-    for token in _split_windows_cmdline(proc.get("cmdline") or ""):
-        if _is_within(_norm_path(token), target):
+    tokens = proc.get("_tokens")
+    if tokens is None:
+        tokens = [_norm_path(t) for t in _split_windows_cmdline(proc.get("cmdline") or "")]
+    for token in tokens:
+        if _is_within(token, target):
+            return True
+    # 短名折叠只在同盘符候选上做，控制系统调用数量
+    drive = target[:2].lower()
+    long_target = _expand_long_path(target)
+    if exe and exe[:2].lower() == drive and _is_within(_expand_long_path(exe), long_target):
+        return True
+    for token in tokens:
+        if token[:2].lower() == drive and _is_within(_expand_long_path(token), long_target):
             return True
     return False
 
@@ -476,13 +542,16 @@ def is_available() -> bool:
     return _powershell_executable() is not None
 
 
-def any_process_uses(path: str | os.PathLike[str]) -> list[str]:
+def any_process_uses(path: str | os.PathLike[str], max_age: float | None = None) -> list[str]:
     """返回正在使用该路径的进程描述列表（如 ``['node.exe (pid 1234)']``）；无则 []。
 
     判定语义：进程的 exe 路径，或 cmdline 解析出的任一 token，规范化后
     **等于**目标路径或**以 目标路径 + os.sep 为前缀**（大小写不敏感）。
     若 psutil 可用，还会检查 ``open_files()``，以覆盖「文件被打开但命令行里
     没有该路径」的情况。任何失败都返回 []。
+
+    v0.9.29：``max_age`` 透传给快照/open_files 缓存——删除阶段传 5s，
+    避免沿用扫描期的 60s 旧快照漏掉新起进程。
     """
     if sys.platform != "win32":
         return []
@@ -493,7 +562,7 @@ def any_process_uses(path: str | os.PathLike[str]) -> list[str]:
 
     found: dict[int, str] = {}
     try:
-        for proc in process_snapshot():
+        for proc in process_snapshot(max_age=max_age):
             try:
                 if not _process_uses(proc, target):
                     continue
@@ -508,7 +577,7 @@ def any_process_uses(path: str | os.PathLike[str]) -> list[str]:
         logger.debug("进程快照获取失败：%r", exc)
 
     try:
-        for pid, name, paths in _open_file_owners():
+        for pid, name, paths in _open_file_owners(max_age=max_age):
             if pid in found:
                 continue
             if any(_is_within(open_path, target) for open_path in paths):

@@ -551,18 +551,25 @@ def _clear_dir_content(
 # ===========================================================================
 # 批量删除入口
 # ===========================================================================
+#: v0.9.29：删除阶段占用检测的新鲜度上限（秒）。proc 快照默认缓存 60s
+#: 是为扫描期性能；删除可能持续数分钟，期间新起的进程不能漏检，
+#: 因此删除前检查最多沿用 5s 内的快照。
+IN_USE_MAX_AGE = 5.0
+
+
 def _in_use_reason(path: Path) -> str:
     """目标是否被运行中进程占用；是则返回原因描述，否则空串（v0.9.3）。
 
     依赖 :mod:`pc_cleaner.proc`（psutil 默认依赖，导入失败时 PowerShell 回退）；
     该模块不可用或检测失败时返回空串（不阻断删除，保持原有行为）。
+    v0.9.29：传 ``max_age=IN_USE_MAX_AGE``，不再沿用扫描期的 60s 旧快照。
     """
     try:
         from .proc import any_process_uses
     except Exception:  # noqa: BLE001
         return ""
     try:
-        users = any_process_uses(path)
+        users = any_process_uses(path, max_age=IN_USE_MAX_AGE)
     except Exception:  # noqa: BLE001
         return ""
     if not users:
@@ -742,24 +749,31 @@ def delete_targets(
                     continue
                 recycled += recycled_here
                 freed += freed_here
-                if recycled_here and not freed_here:
-                    audit(t.path, recycled_here, CleanMode.RECYCLE.value, 0)
-                elif freed_here:
-                    audit(t.path, freed_here, CleanMode.PERMANENT.value, freed_here)
-                else:
-                    audit(t.path, 0, mode.value, 0)
-                if clear_failed and freed_here == 0:
+                # v0.9.28 修复：判"一个都没删掉"必须看 _cleared == 0，而不是
+                # freed_here == 0。回收站模式下 freed 恒为 0（recycled 字节不算
+                # 释放），旧条件会把"部分成功"（N 个子项进回收站、1 个被锁）
+                # 误报为整目标 failed：退出码 3、历史/审计口径互相矛盾。
+                # 部分成功现在正确计入 skipped（与永久删除模式同一口径）。
+                if clear_failed and _cleared == 0:
                     # 一个都没删掉：计入失败/占用，避免"假装成功"
                     if in_use_reason:
                         skipped_in_use += 1
+                        audit(t.path, 0, "skipped_in_use", 0)
                         on_progress(
                             i, total,
                             f"[跳过] {t.path}（正被进程占用，未能清理任何子项: {in_use_reason}）",
                         )
                     else:
                         failed += 1
+                        audit(t.path, 0, "failed", 0)
                         on_progress(i, total, f"[跳过] {t.path}（{clear_failed} 个子项被占用）")
                     continue
+                if recycled_here and not freed_here:
+                    audit(t.path, recycled_here, CleanMode.RECYCLE.value, 0)
+                elif freed_here:
+                    audit(t.path, freed_here, CleanMode.PERMANENT.value, freed_here)
+                else:
+                    audit(t.path, 0, mode.value, 0)
                 if clear_failed:
                     skipped += 1
             else:  # DELETE directory
@@ -880,13 +894,28 @@ def compact_database(path: Path) -> int:
 # Windows 回收站操作
 # ===========================================================================
 def empty_recycle_bin() -> dict[str, int]:
-    """清空 Windows 回收站。返回 ``{"deleted": n, "failed": n, "freed": bytes}``。"""
+    """清空 Windows 回收站。返回 ``{"deleted": n, "failed": n, "freed": bytes}``。
+
+    v0.9.28：``freed`` 不再恒为 0 —— 清空前后各实测一次回收站体积
+    （:func:`scanner.recycle_bin_size`，只读枚举 ``$Recycle.Bin``），按差值
+    如实上报释放量，与"freed 按实测差计算"的引擎口径一致。测量失败按 0
+    保守处理，绝不影响清空本身。
+    """
     # 第一个参数：当有多个用户时是否跳过其他用户的回收站（True 表示跳过）
     # 第二个参数：要清空的驱动器（None 表示全部）
     # 第三个参数：标志（SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND）
     if sys.platform != "win32":
         return {"deleted": 0, "failed": 0, "freed": 0}
+    from .scanner import recycle_bin_size  # 延迟导入，避免循环依赖
+
+    def _bin_size_now() -> int:
+        try:
+            return int(recycle_bin_size())
+        except Exception:  # noqa: BLE001 测量失败不阻断清空
+            return 0
+
     try:
+        before = _bin_size_now()
         SHERB_NOCONFIRMATION = 0x00000001
         SHERB_NOPROGRESSUI = 0x00000002
         SHERB_NOSOUND = 0x00000004
@@ -898,7 +927,7 @@ def empty_recycle_bin() -> dict[str, int]:
         # S_OK = 0 表示成功清空；
         # S_FALSE = 1 / E_UNEXPECTED = 0x8000FFFF 表示回收站本来就空（无操作），不算失败
         if result == 0:  # S_OK
-            return {"deleted": 1, "failed": 0, "freed": 0}
+            return {"deleted": 1, "failed": 0, "freed": max(before - _bin_size_now(), 0)}
         if result in (1, -2147418113):  # S_FALSE, E_UNEXPECTED (0x8000FFFF)
             return {"deleted": 0, "failed": 0, "freed": 0}
         return {"deleted": 0, "failed": 1, "freed": 0}

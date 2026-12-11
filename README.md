@@ -1,7 +1,7 @@
 # 🧹 PC Junk Cleaner
 
 > **Windows-only** 的个人电脑安全垃圾清理工具：先扫描、再确认，默认进回收站，可撤销。
-> 当前版本 **0.9.27**（版本记录见 [CHANGELOG.md](CHANGELOG.md)）；内置 **40 个分类、390 条内置规则**
+> 当前版本 **0.9.29**（版本记录见 [CHANGELOG.md](CHANGELOG.md)）；内置 **40 个分类、390 条内置规则**
 > （40 分类 390 目标），其中 35 条深度规则。
 
 ```powershell
@@ -74,7 +74,7 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 | `downloads_temp` | 🟡 | Downloads 根目录 30 天未修改的未完成下载残片（随 `--all`） |
 | `downloads_installers` | 🟡 | Downloads 根目录 90/180 天未修改的安装包/镜像/压缩包（需单独选） |
 | `downloads_extracted` | 🟡 | 仅当 `foo.zip` 旁存在 `foo/` 时清压缩包（需单独选） |
-| `downloads` | 🔴 | Downloads 中 100MB+ 且 180 天未修改的大/旧文件（默认隐藏） |
+| `downloads` | 🔴 | Downloads **根目录** 100MB+ 且 180 天未修改的大/旧文件（不递归、不碰子目录；默认隐藏） |
 | `system_admin` | 🟡 | Windows 更新缓存、Prefetch、SystemTemp、chkdsk 残留、更新/组件日志、搜索索引、WinRE 残留等（需管理员） |
 | `forensic_logs` | 🔴 | Windows 事件日志 `.evtx`（归档/30 天以上/超大）；删除会破坏审计证据，默认不选 |
 | `system_wer` | 🟡 | ProgramData WER 归档/队列/Temp（需管理员） |
@@ -203,8 +203,11 @@ python -m pc_cleaner --mcp --mcp-allow-delete    # 额外暴露 delete/undo
 自定义规则支持 `clear_dir`、`delete_dir`、`glob_dirs`、`glob_files`、`files_by_rule`、
 `find_dirs`、`compact_db`、`empty_dirs`、`zero_byte_files`；常用字段
 `pattern`、`ext`、`min_size_mb`、`older_than_days`、`max_depth`、`action`、`deep_only`、
-`skip_if_in_use`、`partial_if_in_use`、`all_excluded`、`label`。
+`skip_if_in_use`、`partial_if_in_use`、`all_excluded`、`label`、`recursive`
+（`files_by_rule`/`broken_shortcuts` 是否递归子目录，默认 true）。
 多候选路径可用 `paths` / `bases` 兼容软件不同版本的目录布局；改完用 `--validate-rules` 校验。
+自定义分类未显式声明 `risk` 时默认 **moderate** 且不随 `--all`（v0.9.29 起，显式声明优先）；
+未通过校验的自定义规则会被标记跳过（绝不扫描），错误仍由 `--validate-rules` 列出。
 
 ---
 
@@ -213,7 +216,7 @@ python -m pc_cleaner --mcp --mcp-allow-delete    # 额外暴露 delete/undo
 ```
 pc_cleaner/   # cli、menu、scanner、engine、rules、lnk、registry、health、mcp、history...
 docs/         # json-contract.md、mcp.md、changelog-archive.md
-tests/                     # 478 个单元测试
+tests/                     # 554 个单元测试
 ```
 
 ---
@@ -224,7 +227,7 @@ tests/                     # 478 个单元测试
 pip install -e ".[dev]"
 python -m ruff check pc_cleaner tests   # 未使用导入 / 导入顺序 / 常见 bug
 python -m mypy                         # win32 平台，含未注解函数
-pytest        # 478 passed（Windows；须在项目根目录运行）
+pytest        # 554 passed（Windows；须在项目根目录运行）
 pytest --cov=pc_cleaner --cov-report=term-missing   # 覆盖率（Windows CI 会上传 coverage.xml）
 ```
 

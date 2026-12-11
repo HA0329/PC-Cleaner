@@ -137,20 +137,40 @@ def _read_utf16z(buf: bytes) -> str:
         return ""
 
 
+def _ansi_codepage() -> str:
+    """系统 ANSI 代码页（.lnk 的 ANSI 串实际使用的编码）。"""
+    try:
+        import locale
+
+        enc = locale.getencoding()
+        if enc:
+            return enc
+    except Exception:  # noqa: BLE001 取不到就用平台常见值
+        pass
+    return "cp936" if os.name == "nt" else "utf-8"
+
+
+def _decode_ansi(raw: bytes) -> str:
+    """解码 ANSI 串：**系统代码页优先**，再 utf-8 / latin-1 兜底。
+
+    v0.9.29：``_read_cstr`` 此前先试 UTF-8——部分 cp936 字节序列恰好也是
+    合法 UTF-8，会解出错误路径，把有效快捷方式误判成 BROKEN 删掉。
+    现在与 ``_first_ansi_string`` 统一为同一"ANSI 优先"口径。
+    """
+    for enc in (_ansi_codepage(), "utf-8", "latin-1"):
+        try:
+            return raw.decode(enc)
+        except (UnicodeDecodeError, LookupError):
+            continue
+    return ""
+
+
 def _read_cstr(buf: bytes) -> str:
     """读取以单字节 ``\\x00`` 结尾的 ANSI 字符串（``LocalBasePath`` 用）。"""
     end = buf.find(b"\x00")
     if end < 0:
         end = len(buf)
-    # 快捷方式里的路径来自系统 ANSI 代码页；UTF-8 优先，失败再回退 latin-1，
-    # 保证任何字节序列都不会抛异常（我们只用它做存在性判断）。
-    raw = buf[:end]
-    for enc in ("utf-8", "cp936", "latin-1"):
-        try:
-            return raw.decode(enc)
-        except UnicodeDecodeError:
-            continue
-    return ""
+    return _decode_ansi(buf[:end])
 
 
 # ---------------------------------------------------------------------------
@@ -420,15 +440,9 @@ def _first_ansi_string(payload: bytes) -> str:
     first = payload.split(b"\x00", 1)[0]
     if not first:
         return ""
-    for enc in ("cp936", "utf-8", "latin-1"):
-        try:
-            text = first.decode(enc)
-        except UnicodeDecodeError:
-            continue
-        except Exception:  # noqa: BLE001
-            return ""
-        return _expand_one(text)
-    return ""
+    # v0.9.29：与 _read_cstr 共用 _decode_ansi（系统 ANSI 代码页优先）
+    text = _decode_ansi(first)
+    return _expand_one(text) if text else ""
 
 
 def _parse_extra_data(data: bytes, off: int, info: ShortcutInfo) -> None:
@@ -529,6 +543,11 @@ def _idlist_has_filesystem(idlist: bytes) -> bool:
     return False
 
 
+def _path_exists(path: str) -> bool:
+    """卷/目标存在性探测的薄包装，便于测试替换而不污染全局 os.path。"""
+    return os.path.exists(path)
+
+
 def _volume_root_available(target: str) -> bool:
     """目标所在"卷根"当前是否可访问（盘符 / UNC 顶层）。
 
@@ -538,16 +557,18 @@ def _volume_root_available(target: str) -> bool:
     """
     try:
         if target.startswith("\\\\"):
-            # UNC：检查共享根（\\server\share）
-            parts = [x for x in target.split("\\") if x]
-            if len(parts) < 2:
-                return False
-            return os.path.exists("\\\\" + parts[0] + "\\" + parts[1])
+            # v0.9.29：UNC 共享根不再 exists 探测——断开的共享会触发 SMB
+            # 超时（数秒/次）。网络位置一律按"不可用"处理（保守，不判死链）。
+            return False
         drive, _tail = os.path.splitdrive(target)
         if not drive:
             return True  # 无盘符（相对路径已转绝对）→ 按当前卷处理
+        from .env import remote_or_missing_drive
+
+        if remote_or_missing_drive(drive):
+            return False  # 网络盘/无根目录：不发起任何盘 I/O
         root = drive + os.sep
-        return os.path.exists(root)
+        return _path_exists(root)
     except OSError:
         return False
 
@@ -594,9 +615,18 @@ def classify(info: ShortcutInfo) -> tuple[str, str]:
             return V_INVALID, info.error
         return V_UNKNOWN, "未解析出文件目标"
 
+    from .env import remote_or_missing_drive
+
     for t in usable:
+        # v0.9.29：网络位置（UNC / 映射网络盘）不做 exists 探测——SMB 超时
+        # 会卡住整批扫描；这类目标最终按 UNAVAILABLE 处理，永不判 BROKEN。
+        if t.startswith("\\\\"):
+            continue
+        drive, _ = os.path.splitdrive(t)
+        if drive and remote_or_missing_drive(drive):
+            continue
         try:
-            if os.path.exists(t):
+            if _path_exists(t):
                 return V_OK, f"目标存在: {t}"
         except OSError:
             continue

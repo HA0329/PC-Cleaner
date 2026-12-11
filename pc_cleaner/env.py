@@ -92,6 +92,27 @@ def _drive_roots() -> list[str]:
     return _fixed_drive_roots()
 
 
+def remote_or_missing_drive(drive: str) -> bool:
+    """盘符是否为网络盘（DRIVE_REMOTE）或无根目录（DRIVE_NO_ROOT_DIR）。
+
+    v0.9.29：供 lnk / registry 的卷可用性判定复用。用 ``GetDriveTypeW``
+    （纯读系统驱动器映射，**不发起任何盘 I/O**）；断开的映射网络盘一律
+    返回 True，调用方不得再对这类盘做 ``exists()`` 探测——SMB 超时单次
+    可达数秒，失效快捷方式扫描曾因此每个快捷方式都卡一下。
+    非 Windows / 查询失败返回 False（调用方回退 exists，保持旧行为）。
+    """
+    if sys.platform != "win32" or not drive:
+        return False
+    root = drive if drive.endswith(("\\", "/")) else drive + os.sep
+    try:
+        import ctypes
+
+        dtype = int(ctypes.windll.kernel32.GetDriveTypeW(root))
+    except Exception:  # noqa: BLE001 查询失败回退旧行为
+        return False
+    return dtype in (1, 4)  # DRIVE_NO_ROOT_DIR / DRIVE_REMOTE
+
+
 def _dir_size_bytes(path: str) -> int | None:
     """递归统计目录字节数；失败返回 None。不跟随符号链接。
 

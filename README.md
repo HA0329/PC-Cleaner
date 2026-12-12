@@ -1,8 +1,8 @@
 # 🧹 PC Junk Cleaner
 
 > **Windows-only** 的个人电脑安全垃圾清理工具：先扫描、再确认，默认进回收站，可撤销。
-> 当前版本 **0.9.29**（版本记录见 [CHANGELOG.md](CHANGELOG.md)）；内置 **40 个分类、390 条内置规则**
-> （40 分类 390 目标），其中 35 条深度规则。
+> 当前版本 **0.9.29**（版本记录见 [CHANGELOG.md](CHANGELOG.md)）；内置 **40 个分类、413 条内置规则**
+> （40 分类 413 目标），其中 37 条深度规则。
 
 ```powershell
 python -m pc_cleaner --list      # 只扫描，不删任何东西
@@ -41,7 +41,8 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 - **二次防御**：受保护路径黑名单、删除前再检查、符号链接/junction 跳过、回收站失败默认保留原文件。
 - **只读体检**：`--health` 16 项系统健康信号；`--checkup` 清理前准备检查；均不改系统设置。
 - **自动化友好**：固定退出码 + JSON 信封；`--mcp` 默认只读，写能力需显式开启。
-- **规则可信度**：40 分类 / 390 目标带来源、置信度与风险理由；`--validate-rules` 输出摘要，完整清单见 [docs/rules-audit.md](docs/rules-audit.md)。
+- **规则可信度**：40 分类 / 413 目标带来源、置信度与风险理由；`--validate-rules` 输出摘要，完整清单见 [docs/rules-audit.md](docs/rules-audit.md)。
+- **应用内清理指南**：覆盖飞书、WPS、微信、QQ、企业微信、钉钉、网盘与影音客户端；没有稳定纯缓存路径的应用只提供入口/风险说明，不猜测目录自动删除；见 [docs/manual-app-cleanup.md](docs/manual-app-cleanup.md)。
 - **分组视图**：汇总表按系统/软件/开发/下载/痕迹/快捷方式/高级折叠 40 个分类，窄终端不折行。
 - **逐项目标选择**：`o` 进入跨分类勾选表，支持 `1.2,3.4` 直接表达式，也可多次进入分类累计；`o <分类编号>` 保留单分类快捷方式。
 - **工程质量**：`ruff` + `mypy` 进入 CI；测试见下方。
@@ -97,7 +98,7 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 | `usage_traces` | 🟡 | 最近文档、跳转列表、PowerShell 命令历史（不随 `--all`） |
 
 `recycle_bin` 不在 `rules.json` 中，是引擎特殊项：用 `--clean recycle_bin`、菜单 `r`，
-或配置 `all_includes_recycle_bin` 让 `--all` 带上它。完整证据、置信度与 390 条目标明细见
+或配置 `all_includes_recycle_bin` 让 `--all` 带上它。完整证据、置信度与 413 条目标明细见
 [docs/rules-audit.md](docs/rules-audit.md)。
 
 ---
@@ -111,8 +112,8 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 4. **黑名单 + 二次防御**：`System32`、`WinSxS`、`DriverStore`、`Windows\Installer`、
    `$Recycle.Bin`、微信聊天数据、`.git` / `.venv` 等受保护；引擎删除前会再查一遍。
 5. **不碰链接**：不跟随符号链接/junction，也拒绝删除链接自身。
-6. **如实上报**：回收站字节只算 `recycled`，不冒充 `freed`；失败/占用/扫描后消失分别计数。
-7. **审计留痕**：清理写入 `history.json` 与 `audit.log`，Ctrl+C 也会落盘。
+6. **如实上报**：回收站字节只算 `recycled`，不冒充 `freed`；失败、部分清理、占用跳过、扫描后消失分别计数。
+7. **审计留痕**：交互菜单、CLI JSON 和 MCP 清理统一写入 `history.json` 与 `audit.log`；交互清理被 Ctrl+C 中断时，也会保存已处理目标。
 8. **事件日志不混入普通清理**：`.evtx` 只在 `forensic_logs`（risky + 管理员 + 不随 `--all`）中提供，默认绝不选中。
 9. **虚拟化/容器不碰数据**：VMware 只清日志，不碰 `.vmdk/.vmx`/快照；Docker 只清日志与 buildx 缓存，不碰镜像/容器/卷；WSL 不碰 vhdx。
 10. **远控不碰身份**：ToDesk/向日葵/AnyDesk/TeamViewer 只清 Logs/trace，不碰配置、设备 ID、登录凭据。
@@ -216,7 +217,7 @@ python -m pc_cleaner --mcp --mcp-allow-delete    # 额外暴露 delete/undo
 ```
 pc_cleaner/   # cli、menu、scanner、engine、rules、lnk、registry、health、mcp、history...
 docs/         # json-contract.md、mcp.md、changelog-archive.md
-tests/                     # 554 个单元测试
+tests/                     # 598 个单元测试
 ```
 
 ---
@@ -227,7 +228,7 @@ tests/                     # 554 个单元测试
 pip install -e ".[dev]"
 python -m ruff check pc_cleaner tests   # 未使用导入 / 导入顺序 / 常见 bug
 python -m mypy                         # win32 平台，含未注解函数
-pytest        # 554 passed（Windows；须在项目根目录运行）
+pytest        # 598 passed；Windows 专属用例需在 Windows 环境执行
 pytest --cov=pc_cleaner --cov-report=term-missing   # 覆盖率（Windows CI 会上传 coverage.xml）
 ```
 

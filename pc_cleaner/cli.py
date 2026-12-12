@@ -62,6 +62,12 @@ from .commands import (
 from .config import load_config, resolve_workers
 from .console import dim, red, yellow
 from .engine import CleanMode, delete_targets, empty_recycle_bin, recycle_available
+from .history import (
+    append_session,
+    make_deletion_audit_callback,
+    make_session,
+    record_recycle_bin_audit,
+)
 from .menu import (  # 从 menu 导入所有需要的交互函数，包括 _filters_from_args
     _apply_target_filters,
     _collect_targets,
@@ -699,7 +705,7 @@ def _json_stdout_mode(
       ``--risky`` 授权，则拒绝执行**（``status="needs_confirmation"``，退出码 4）；
     - ``--clean/--all`` 未给 ``--yes``：返回 ``action.skipped=true`` 与预览
       （退出码 4，表示"什么都没做"）；
-    - 删除过程中有目标失败 → 退出码 3。
+    - 删除过程中有目标失败或目录部分清理（仍有子项未处理）→ 退出码 3。
     """
     # v0.9.8：扫描期间 Ctrl+C 也要遵守 JSON 契约——stdout 仍然只输出**一个**
     # 合法 JSON 对象（status="interrupted" / 退出码 130），而不是把 Python
@@ -887,6 +893,10 @@ def _json_stdout_mode(
                     min_size_bytes=min_size_bytes,
                     older_than_secs=older_than_secs,
                 )
+                enable_history = bool(cfg.get("enable_history", True))
+                audit_cb, processed_targets = make_deletion_audit_callback(
+                    targets, enable_history=enable_history
+                )
                 res = delete_targets(
                     targets,
                     mode,
@@ -895,6 +905,7 @@ def _json_stdout_mode(
                     or bool(cfg.get("recycle_error_fallback", False)),
                     shred=args.shred,
                     shred_passes=shred_passes,
+                    audit=audit_cb,
                 )
                 action: dict[str, Any] = {
                     "mode": mode.value,
@@ -910,11 +921,35 @@ def _json_stdout_mode(
                 if "recycle_bin" in keys:
                     bin_res = empty_recycle_bin()
                     action["recycle_bin"] = bin_res
-                    # v0.9.3：清空失败要计入 failed，不能只看删除结果
+                    record_recycle_bin_audit(bin_res, enabled=enable_history)
+                    # v0.9.3：清空失败要计入 failed，不能只看删除结果。
+                    # 历史也必须在这一步之后写入，才能与最终 action 口径一致。
                     if bin_res.get("failed"):
                         action["failed"] = action["failed"] + 1
+                    action["freed_bytes"] += int(bin_res.get("freed", 0))
+                # 与菜单流程相同：等回收站操作也结束后再持久化最终会话结果。
+                # processed_targets 仍只包含真正进入回收站/被永久删除的普通目标。
+                if enable_history and (targets or "recycle_bin" in keys):
+                    try:
+                        append_session(
+                            make_session(
+                                mode=mode.value,
+                                deleted=res["deleted"],
+                                failed=action["failed"],
+                                freed=action["freed_bytes"],
+                                recycled=res.get("recycled", 0),
+                                skipped=res.get("skipped", 0),
+                                skipped_in_use=res.get("skipped_in_use", 0),
+                                vanished=res.get("vanished", 0),
+                                categories=keys,
+                                targets=processed_targets,
+                                note="shred" if args.shred else "cli",
+                            )
+                        )
+                    except Exception as exc:  # noqa: BLE001 历史失败不污染删除结果
+                        print(f"[pc-cleaner cli] 历史落盘失败: {exc!r}", file=sys.stderr)
                 payload["action"] = action
-                if action["failed"]:
+                if action["failed"] or action["skipped"]:
                     exit_code = EXIT_DELETE_FAILED
                     status = "partial"
                 else:

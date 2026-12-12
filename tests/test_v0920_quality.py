@@ -428,3 +428,96 @@ def test_non_windows_recycle_and_restore_are_noops() -> None:
 def test_compact_database_missing_file_raises(tmp_path: Path) -> None:
     with pytest.raises(PermissionError):
         engine.compact_database(tmp_path / "missing.sqlite")
+
+
+def test_shred_failure_keeps_single_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """单文件覆写失败时必须保留文件，不能退化成普通永久删除。"""
+    path = tmp_path / "secret.bin"
+    original = b"sensitive-data" * 8
+    path.write_bytes(original)
+
+    def fail_shred(_: Path, *, passes: int = 1) -> None:
+        raise OSError("simulated overwrite failure")
+
+    monkeypatch.setattr(engine, "_shred_file", fail_shred)
+    result = engine.delete_targets(
+        [_target(path, TargetAction.DELETE, TargetKind.FILE, len(original))],
+        CleanMode.PERMANENT,
+        shred=True,
+    )
+
+    assert result["failed"] == 1
+    assert result["deleted"] == 0
+    assert path.read_bytes() == original
+
+
+def test_shred_failure_keeps_entire_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """目录中任一文件覆写失败，整棵目录都不得进入 rmtree。"""
+    root = tmp_path / "cache"
+    root.mkdir()
+    first = root / "a.bin"
+    second = root / "b.bin"
+    first.write_bytes(b"A" * 32)
+    second.write_bytes(b"B" * 32)
+    calls: list[Path] = []
+
+    def fail_on_second(path: Path, *, passes: int = 1) -> None:
+        calls.append(path)
+        if len(calls) == 2:
+            raise OSError("simulated overwrite failure")
+        path.write_bytes(b"\0" * path.stat().st_size)
+
+    monkeypatch.setattr(engine, "_shred_file", fail_on_second)
+    result = engine.delete_targets(
+        [_target(root, TargetAction.DELETE, TargetKind.DIR)],
+        CleanMode.PERMANENT,
+        shred=True,
+    )
+
+    assert result["failed"] == 1
+    assert result["deleted"] == 0
+    assert root.is_dir()
+    assert first.exists() and second.exists()
+    assert len(calls) == 2
+
+
+def test_shred_fsync_failure_is_not_suppressed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """fsync 失败必须向调用方报告，不能假报覆写完成。"""
+    path = tmp_path / "fsync.bin"
+    path.write_bytes(b"X" * 64)
+
+    def fail_fsync(_: int) -> None:
+        raise OSError("simulated fsync failure")
+
+    monkeypatch.setattr(engine.os, "fsync", fail_fsync)
+    with pytest.raises(OSError, match="fsync failure"):
+        engine._shred_file(path)
+    assert path.exists()
+
+
+def test_shred_retries_partial_os_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """os.write 发生短写时必须补齐当前块，不能误判整块已覆写。"""
+    path = tmp_path / "partial-write.bin"
+    path.write_bytes(b"X" * 128)
+    real_write = engine.os.write
+    write_sizes: list[int] = []
+
+    def short_write(fd: int, data: bytes) -> int:
+        piece = data[: max(1, len(data) // 2)]
+        write_sizes.append(len(piece))
+        return real_write(fd, piece)
+
+    monkeypatch.setattr(engine.os, "write", short_write)
+    engine._shred_file(path)
+
+    assert len(write_sizes) >= 2
+    assert path.stat().st_size == 128
+    assert path.read_bytes() != b"X" * 128

@@ -66,6 +66,23 @@ def _cmd_history() -> int:
             f"释放 {green(format_size(s.get('freed', 0)))} | "
             f"分类: {', '.join(s.get('categories') or [])}"
         )
+        partial = int(s.get("skipped", 0) or 0)
+        in_use = int(s.get("skipped_in_use", 0) or 0)
+        vanished = int(s.get("vanished", 0) or 0)
+        recycled = int(s.get("recycled", 0) or 0)
+        extras = []
+        if recycled:
+            extras.append(f"入回收站 {format_size(recycled)}")
+        if partial:
+            extras.append(f"部分完成 {partial} 项")
+        if in_use:
+            extras.append(f"占用跳过 {in_use} 项")
+        if vanished:
+            extras.append(f"扫描后消失 {vanished} 项")
+        if s.get("interrupted"):
+            extras.append("用户中断")
+        if extras:
+            _echo("      " + "；".join(extras))
         # 显示本次涉及的目标数
         targets = s.get("targets") or []
         if targets:

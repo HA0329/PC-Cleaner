@@ -507,7 +507,7 @@ def test_engine_in_use_check_is_fresh(monkeypatch):
         seen["max_age"] = max_age
         return []
 
-    monkeypatch.setattr(proc, "any_process_uses", fake_uses)
+    monkeypatch.setattr(proc, "check_process_use", fake_uses)
     engine._in_use_reason(Path("C:/cache"))
     assert seen["max_age"] is not None and seen["max_age"] <= 10.0, (
         "删除期占用检测必须用短新鲜度，不得沿用 60s 扫描缓存"

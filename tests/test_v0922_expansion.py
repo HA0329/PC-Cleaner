@@ -22,7 +22,7 @@ def _category(key: str) -> dict:
 def test_expansion_counts() -> None:
     data = _data()
     assert len(data["categories"]) == 40
-    assert sum(len(c["targets"]) for c in data["categories"]) == 390
+    assert sum(len(c["targets"]) for c in data["categories"]) == 413
 
 
 def test_new_categories_are_opt_in_and_low_confidence() -> None:
@@ -65,7 +65,7 @@ def test_context_notes_are_present_on_new_categories() -> None:
 
 def test_extra_app_cache_batch_is_opt_in() -> None:
     category = _category("app_caches_extra")
-    assert len(category["targets"]) == 40
+    assert len(category["targets"]) == 61
     assert category["risk"] == "moderate"
     assert category["all_excluded"] is True
     assert category["trust"]["confidence"] == "low"

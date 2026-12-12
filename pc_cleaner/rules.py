@@ -25,7 +25,7 @@ import json
 import os
 import re
 import sys
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 # ===========================================================================
@@ -518,10 +518,15 @@ def _filter_targets(spec: dict[str, Any], deep: bool) -> dict[str, Any]:
     """按 deep 模式过滤目标：非 deep 模式下剔除 ``deep_only`` 规则。"""
     if deep:
         return spec
+    raw_targets = spec.get("targets", [])
+    # 保留非对象项/错误的 targets 容器，让 validate_rules 报错；不能在这里
+    # 静默过滤，否则配置错误会像规则不存在一样消失。
+    if not isinstance(raw_targets, list):
+        return spec
     targets = [
         t
-        for t in spec.get("targets", [])
-        if isinstance(t, dict) and not t.get("deep_only")
+        for t in raw_targets
+        if not isinstance(t, dict) or not t.get("deep_only")
     ]
     spec = dict(spec)
     spec["targets"] = targets
@@ -573,8 +578,6 @@ def get_all_category_specs(
             if not isinstance(custom, dict) or not custom.get("key"):
                 continue
             custom = _filter_targets(custom, deep)
-            if not custom.get("targets"):
-                continue
             # v0.9.29：自定义分类缺省 risk 一律 moderate 且 opt-in（all_excluded），
             # 不再默认 safe——裸写的自定义规则此前会被 --all 和 p 推荐静默选中。
             # 显式声明 risk / all_excluded 的尊重原值。
@@ -591,12 +594,17 @@ def get_all_category_specs(
             existing = next((s for s in specs if s.get("key") == custom["key"]), None)
             if existing:
                 extra = custom.get("targets", [])
+                if not isinstance(extra, list):
+                    # 非列表 targets 无法安全合并；保持内置分类不受污染。
+                    continue
                 if errs:
                     # 不污染内置分类：非法目标逐条打标，扫描器跳过
                     for t in extra:
                         if isinstance(t, dict):
                             t["_invalid"] = True
-                existing.setdefault("targets", []).extend(extra)
+                existing.setdefault("targets", []).extend(
+                    t for t in extra if isinstance(t, dict)
+                )
             else:
                 if errs:
                     custom["_invalid"] = True
@@ -754,6 +762,15 @@ VALID_TARGET_TYPES: set[str] = {
 }
 # 合法的目录/文件动作
 VALID_ACTIONS: set[str] = {"clear", "delete"}
+
+
+def _pattern_escapes_base(pattern: str) -> bool:
+    """glob 模式是否为绝对路径或含有 ``..`` 路径组件。"""
+    normalized = pattern.replace("\\", "/")
+    win = PureWindowsPath(pattern)
+    if normalized.startswith("/") or win.is_absolute() or bool(win.drive):
+        return True
+    return any(part == ".." for part in normalized.split("/"))
 
 # 用户数据目录标记（用于警告「safe 分类却清理用户数据」）
 USER_DATA_MARKERS: set[str] = {
@@ -1339,9 +1356,9 @@ def validate_rules(
         keys_seen.add(key)
 
         risk = cat.get("risk", "safe")
-        if risk not in VALID_RISKS:
+        if not isinstance(risk, str) or risk not in VALID_RISKS:
             errors.append(f"[{key}] 非法 risk: {risk!r}（应为 safe/moderate/risky）")
-        if not cat.get("label"):
+        if not isinstance(cat.get("label"), str) or not cat.get("label", "").strip():
             errors.append(f"[{key}] 缺少 label")
         if "all_excluded" in cat and not isinstance(cat["all_excluded"], bool):
             errors.append(f"[{key}] all_excluded 必须是布尔值")
@@ -1357,6 +1374,46 @@ def validate_rules(
             if not isinstance(t, dict):
                 errors.append(f"{loc} 不是对象")
                 continue
+            for flag in (
+                "deep_only", "skip_if_in_use", "partial_if_in_use",
+                "default_selected", "require_extracted_sibling", "recursive",
+                "include_unavailable",
+            ):
+                if flag in t and not isinstance(t[flag], bool):
+                    errors.append(f"{loc} {flag} 必须是布尔值")
+            for number_field in ("min_size_mb", "older_than_days", "min_age_days"):
+                if number_field in t:
+                    value = t[number_field]
+                    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                        errors.append(f"{loc} {number_field} 必须是非负整数")
+            if "risk" in t and (
+                not isinstance(t["risk"], str) or t["risk"] not in VALID_RISKS
+            ):
+                errors.append(f"{loc} 非法 risk: {t['risk']!r}（应为 safe/moderate/risky）")
+            if "label" in t and not isinstance(t["label"], str):
+                errors.append(f"{loc} label 必须是字符串")
+            for path_field in ("path", "base"):
+                if path_field in t and (
+                    not isinstance(t[path_field], str) or not t[path_field].strip()
+                ):
+                    errors.append(f"{loc} {path_field} 必须是非空字符串")
+            for list_field in ("paths", "bases"):
+                if list_field in t and (
+                    not isinstance(t[list_field], list)
+                    or not t[list_field]
+                    or not all(isinstance(p, str) and p.strip() for p in t[list_field])
+                ):
+                    errors.append(f"{loc} {list_field} 必须是非空字符串列表")
+            if "ext" in t and not (
+                isinstance(t["ext"], str)
+                or (
+                    isinstance(t["ext"], list)
+                    and all(isinstance(ext, str) and ext.strip() for ext in t["ext"])
+                )
+            ):
+                errors.append(f"{loc} ext 必须是字符串或非空字符串列表")
+            if "pattern" in t and not isinstance(t["pattern"], str):
+                errors.append(f"{loc} pattern 必须是字符串")
             for raw in _target_locations(t):
                 if isinstance(raw, str) and _is_whole_user_profile(raw):
                     errors.append(
@@ -1364,7 +1421,7 @@ def validate_rules(
                     )
                     break
             ttype = t.get("type")
-            if ttype not in VALID_TARGET_TYPES:
+            if not isinstance(ttype, str) or ttype not in VALID_TARGET_TYPES:
                 errors.append(f"{loc} 非法 type: {ttype!r}")
                 continue
             if "require_extracted_sibling" in t:
@@ -1410,6 +1467,10 @@ def validate_rules(
                         f"{loc} {ttype} 必须显式给出 pattern"
                         "（缺失时扫描器默认 '*'，会清空/删除整个 base）"
                     )
+                elif _pattern_escapes_base(pattern):
+                    errors.append(
+                        f"{loc} pattern 不得使用绝对路径、盘符或 '..' 越出 base"
+                    )
             if ttype in ("empty_dirs", "zero_byte_files"):
                 if not t.get("base"):
                     errors.append(f"{loc} 缺少 base")
@@ -1429,6 +1490,8 @@ def validate_rules(
                     errors.append(f"{loc} 缺少 base")
                 if not t.get("pattern"):
                     errors.append(f"{loc} 缺少 pattern")
+                elif isinstance(t.get("pattern"), str) and _pattern_escapes_base(t["pattern"]):
+                    errors.append(f"{loc} pattern 不得使用绝对路径、盘符或 '..' 越出 base")
             if ttype == "find_dirs":
                 if not t.get("bases"):
                     errors.append(f"{loc} 缺少 bases")
@@ -1441,11 +1504,8 @@ def validate_rules(
                         "（必须显式限制下探层数，否则会全树遍历）"
                     )
                 else:
-                    try:
-                        if int(max_depth) <= 0:
-                            errors.append(f"{loc} find_dirs 的 max_depth 必须为正整数: {max_depth!r}")
-                    except (TypeError, ValueError):
-                        errors.append(f"{loc} find_dirs 的 max_depth 非法: {max_depth!r}")
+                    if isinstance(max_depth, bool) or not isinstance(max_depth, int) or max_depth <= 0:
+                        errors.append(f"{loc} find_dirs 的 max_depth 必须为正整数: {max_depth!r}")
             action = t.get("action")
             if action is not None:
                 if not isinstance(action, str) or action.lower() not in VALID_ACTIONS:

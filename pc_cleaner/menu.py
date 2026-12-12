@@ -44,7 +44,12 @@ from .engine import (
     empty_recycle_bin,
     recycle_available,
 )
-from .history import append_session, make_session, record_deletion_audit
+from .history import (
+    append_session,
+    make_deletion_audit_callback,
+    make_session,
+    record_recycle_bin_audit,
+)
 from .models import CategoryResult, TargetKind, format_size
 from .rules import GROUP_LABELS, get_enabled_category_specs
 from .scanner import is_admin, recycle_bin_size, scan_all
@@ -1308,25 +1313,16 @@ def _run_clean_flow(
     # 非 TTY 时自动静默，因此管道 / Agent 调用不受影响。
     cleaner = CleanProgressDisplay(enabled=not dry_run, mode=mode.value)
     audit_log = None
-    # v0.9.28：历史只记录**实际删除/回收成功**的目标（经 audit 回调收集），
-    # 不再把全部计划目标写进会话——中断/失败/占用跳过/扫描后消失的目标从未
-    # 被删，旧写法会让 --undo-last 对从未删除的文件报"回收站无记录"，误导
-    # 用户以为数据丢了。audit 的 mode_name 为 recycle/permanent 才算成功执行。
+    # 历史只记录实际产生删除效果的目标（经 audit 回调收集），包括目录
+    # CLEAR 的部分成功；失败、占用跳过和扫描后消失的目标不进入 undo 清单，
+    # 但仍会写入 audit.log，避免 --undo-last 对从未删除的目标产生误导。
     processed_targets: list[dict[str, Any]] = []
-    action_by_path = {str(t.path): t.action.value for t in targets}
     if enable_history or cleaner.enabled:
-        def audit_log(path, size, mode_name, freed=0) -> None:
-            if mode_name in ("recycle", "permanent"):
-                processed_targets.append(
-                    {
-                        "path": str(path),
-                        "size": size,
-                        "action": action_by_path.get(str(path), "delete"),
-                    }
-                )
-            if enable_history:
-                record_deletion_audit(path, size, mode_name, freed)
-            cleaner.record(path, size, mode_name, freed)
+        audit_log, processed_targets = make_deletion_audit_callback(
+            targets,
+            enable_history=enable_history,
+            on_event=cleaner.record,
+        )
 
     result: dict[str, Any] = {
         "deleted": 0,
@@ -1364,6 +1360,7 @@ def _run_clean_flow(
         if empty_bin:
             bin_res = empty_recycle_bin()
             result["empty_bin_result"] = bin_res
+            record_recycle_bin_audit(bin_res, enabled=enable_history)
             # v0.9.28：引擎已在清空前后实测体积差并如实返回 freed，
             # 这里直接采用，不再重复枚举回收站（旧写法引擎侧 freed 恒 0，
             # JSON 路径拿到的 recycle_bin.freed 永远是 0）。
@@ -1386,6 +1383,11 @@ def _run_clean_flow(
                 deleted=result["deleted"],
                 failed=result["failed"],
                 freed=result["freed"],
+                recycled=result["recycled"],
+                skipped=result["skipped"],
+                skipped_in_use=result["skipped_in_use"],
+                vanished=result["vanished"],
+                interrupted=bool(result.get("interrupted")),
                 categories=[r.key for r in selected]
                 + (["recycle_bin"] if empty_bin else []),
                 # v0.9.28：只记实际成功执行的目标（见上方 processed_targets）

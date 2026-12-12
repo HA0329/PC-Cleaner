@@ -26,10 +26,9 @@
 
 失败语义
 --------
-本模块**绝不抛异常**：没有 powershell、输出编码异常、权限不足、超时、
-进程中途退出、psutil 单个进程报错……一律返回空列表 / False / 空字典，
-并在 ``logging.getLogger("pc_cleaner.proc")`` 上记 debug 日志。
-调用方应把「空结果」理解为「未检测到占用」（保守起见，异常时建议跳过删除）。
+查询接口保留兼容行为，但安全清理使用 ``check_process_use`` 的三态结果：
+进程列表表示发现占用，空列表表示成功检测且未发现占用，None 表示无法确认。
+后端整体失败时不得把 None 当作未占用；单个进程访问失败会记录 debug 并继续遍历。
 """
 
 from __future__ import annotations
@@ -81,6 +80,7 @@ _PS_COMMAND = (
 # ===========================================================================
 _snapshot_cache: list[dict[str, Any]] | None = None
 _snapshot_cache_time: float = 0.0
+_snapshot_cache_ok: bool = False
 _open_files_cache: list[tuple[int, str, list[str]]] | None = None
 _open_files_cache_time: float = 0.0
 _powershell_probed: bool = False
@@ -91,12 +91,13 @@ _long_path_memo: dict[str, str] = {}
 
 def clear_cache() -> None:
     """清空进程缓存（进程快照 / open_files / powershell 探测 / 长名 memo，测试用）。"""
-    global _snapshot_cache, _snapshot_cache_time
+    global _snapshot_cache, _snapshot_cache_time, _snapshot_cache_ok
     global _open_files_cache, _open_files_cache_time
     global _powershell_probed, _powershell_path
 
     _snapshot_cache = None
     _snapshot_cache_time = 0.0
+    _snapshot_cache_ok = False
     _open_files_cache = None
     _open_files_cache_time = 0.0
     _powershell_probed = False
@@ -378,48 +379,43 @@ def _snapshot_via_powershell() -> list[dict[str, Any]]:
 
 
 def _snapshot_via_psutil() -> list[dict[str, Any]]:
-    """用 psutil 取全部进程信息（单个进程失败逐个吞掉）。"""
+    """用 psutil 取进程信息；整体失败或单进程访问异常时抛出，已退出进程除外。"""
     if _psutil is None:
-        return []
+        raise RuntimeError("psutil unavailable")
     out: list[dict[str, Any]] = []
     try:
         iterator = _psutil.process_iter(["pid", "name", "exe", "cmdline"])
-    except Exception as exc:  # noqa: BLE001
-        logger.debug("psutil.process_iter 失败：%r", exc)
-        return []
-    for proc in iterator:
-        try:
-            info = proc.info or {}
-            pid = int(info.get("pid") or 0)
-            name = info.get("name") or ""
-            exe = info.get("exe") or ""
-            out.append(
-                {
-                    "pid": pid,
-                    "name": str(name),
-                    "exe": str(exe),
-                    "cmdline": _join_cmdline(info.get("cmdline")),
-                }
-            )
-        except Exception as exc:  # noqa: BLE001 进程可能已退出 / 无权限
-            logger.debug("读取进程信息失败：%r", exc)
-            continue
+        for proc in iterator:
+            try:
+                info = proc.info or {}
+                pid = int(info.get("pid") or 0)
+                name = info.get("name") or ""
+                exe = info.get("exe") or ""
+                out.append(
+                    {
+                        "pid": pid,
+                        "name": str(name),
+                        "exe": str(exe),
+                        "cmdline": _join_cmdline(info.get("cmdline")),
+                    }
+                )
+            except Exception as exc:  # noqa: BLE001 进程退出可忽略，权限/未知错误视为快照不完整
+                no_such_process = getattr(_psutil, "NoSuchProcess", ())
+                zombie_process = getattr(_psutil, "ZombieProcess", ())
+                if isinstance(exc, tuple(t for t in (no_such_process, zombie_process) if isinstance(t, type))):
+                    logger.debug("进程已退出，跳过：%r", exc)
+                    continue
+                logger.debug("读取单个进程信息失败，快照不完整：%r", exc)
+                raise RuntimeError("psutil process information incomplete") from exc
+    except Exception as exc:  # noqa: BLE001 整体枚举失败必须标记为不可用
+        logger.debug("psutil 进程枚举失败：%r", exc)
+        raise RuntimeError("psutil process enumeration failed") from exc
     return out
 
 
 def process_snapshot(max_age: float | None = None) -> list[dict[str, Any]]:
-    """返回 ``[{"pid": int, "name": str, "exe": str, "cmdline": str, ...}]``；失败返回 []。
-
-    带 60 秒模块级缓存，因此一次扫描内 PowerShell 只会被调用一次。
-    非 Windows 直接返回 []。
-
-    v0.9.29：
-    - ``max_age``：调用方可要求更新鲜的快照（删除阶段传 5s，避免 60s 缓存
-      漏掉期间新起的进程）；None 沿用默认 TTL。
-    - 快照生成时**一次性预解析** cmdline token 与 exe 规范化（``_tokens`` /
-      ``_exe_norm``），匹配阶段不再对每个目标重复 split 全部进程命令行。
-    """
-    global _snapshot_cache, _snapshot_cache_time
+    """返回进程快照；失败时返回空列表，失败状态由 ``check_process_use`` 保留。"""
+    global _snapshot_cache, _snapshot_cache_time, _snapshot_cache_ok
 
     if sys.platform != "win32":
         return []
@@ -429,13 +425,33 @@ def process_snapshot(max_age: float | None = None) -> list[dict[str, Any]]:
     if _snapshot_cache is not None and (now - _snapshot_cache_time) < ttl:
         return [dict(item) for item in _snapshot_cache]
 
-    try:
-        snapshot = _snapshot_via_psutil() if _psutil is not None else []
-        if not snapshot:
-            snapshot = _snapshot_via_powershell()
-    except Exception as exc:  # noqa: BLE001 兜底：本模块绝不向上抛异常
-        logger.debug("进程快照失败：%r", exc)
-        snapshot = []
+    snapshot: list[dict[str, Any]] = []
+    snapshot_ok = False
+    if _psutil is not None:
+        try:
+            snapshot = _snapshot_via_psutil()
+            snapshot_ok = True  # 空列表也可能是成功枚举，不能与异常混淆
+        except Exception as exc:  # noqa: BLE001 尝试 PowerShell 回退
+            logger.debug("psutil 进程快照失败，尝试 PowerShell：%r", exc)
+
+    if not snapshot_ok:
+        try:
+            text = _run_powershell("utf-8")
+            if _looks_like_wrong_encoding(text):
+                fallback = _fallback_encoding()
+                if fallback:
+                    logger.debug("UTF-8 解码出现大量替换字符，改用 %s 重试一次", fallback)
+                    text = _run_powershell(fallback)
+            if not text.strip():
+                raise RuntimeError("PowerShell returned no process snapshot")
+            # 先验证 JSON；空数组/null 是有效的空快照，损坏或截断则是检测失败。
+            json.loads(text.lstrip("\ufeff").strip())
+            snapshot = _parse_process_json(text)
+            snapshot_ok = True
+        except Exception as exc:  # noqa: BLE001 两种后端都不可用
+            logger.debug("PowerShell 进程快照失败：%r", exc)
+            snapshot = []
+            snapshot_ok = False
 
     for item in snapshot:
         try:
@@ -449,8 +465,9 @@ def process_snapshot(max_age: float | None = None) -> list[dict[str, Any]]:
             item.setdefault("_tokens", [])
 
     _snapshot_cache = snapshot
+    _snapshot_cache_ok = snapshot_ok
     _snapshot_cache_time = time.monotonic()
-    logger.debug("进程快照完成：%d 个进程（psutil=%s）", len(snapshot), _psutil is not None)
+    logger.debug("进程快照完成：%d 个进程（psutil=%s, ok=%s）", len(snapshot), _psutil is not None, snapshot_ok)
     return [dict(item) for item in _snapshot_cache]
 
 
@@ -542,27 +559,24 @@ def is_available() -> bool:
     return _powershell_executable() is not None
 
 
-def any_process_uses(path: str | os.PathLike[str], max_age: float | None = None) -> list[str]:
-    """返回正在使用该路径的进程描述列表（如 ``['node.exe (pid 1234)']``）；无则 []。
-
-    判定语义：进程的 exe 路径，或 cmdline 解析出的任一 token，规范化后
-    **等于**目标路径或**以 目标路径 + os.sep 为前缀**（大小写不敏感）。
-    若 psutil 可用，还会检查 ``open_files()``，以覆盖「文件被打开但命令行里
-    没有该路径」的情况。任何失败都返回 []。
-
-    v0.9.29：``max_age`` 透传给快照/open_files 缓存——删除阶段传 5s，
-    避免沿用扫描期的 60s 旧快照漏掉新起进程。
-    """
+def check_process_use(
+    path: str | os.PathLike[str], max_age: float | None = None
+) -> list[str] | None:
+    """三态检测：返回占用进程列表、空列表（确认未占用）或 None（无法确认）。"""
     if sys.platform != "win32":
         return []
 
     target = _norm_path(path)
     if not target:
-        return []
+        return None
+
+    snapshot = process_snapshot(max_age=max_age)
+    if not _snapshot_cache_ok:
+        return None
 
     found: dict[int, str] = {}
     try:
-        for proc in process_snapshot(max_age=max_age):
+        for proc in snapshot:
             try:
                 if not _process_uses(proc, target):
                     continue
@@ -570,11 +584,12 @@ def any_process_uses(path: str | os.PathLike[str], max_age: float | None = None)
                 if pid in found:
                     continue
                 found[pid] = _describe(pid, str(proc.get("name") or ""), str(proc.get("exe") or ""))
-            except Exception as exc:  # noqa: BLE001 单个进程失败不影响其它
-                logger.debug("进程匹配失败：%r", exc)
-                continue
+            except Exception as exc:  # noqa: BLE001 匹配任一进程失败则不能确认“未占用”
+                logger.debug("进程匹配失败，无法确认占用状态：%r", exc)
+                return None
     except Exception as exc:  # noqa: BLE001
-        logger.debug("进程快照获取失败：%r", exc)
+        logger.debug("进程快照匹配失败：%r", exc)
+        return None
 
     try:
         for pid, name, paths in _open_file_owners(max_age=max_age):
@@ -582,10 +597,16 @@ def any_process_uses(path: str | os.PathLike[str], max_age: float | None = None)
                 continue
             if any(_is_within(open_path, target) for open_path in paths):
                 found[pid] = _describe(pid, name, "")
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001 open_files 是补充能力，不覆盖主快照成功状态
         logger.debug("open_files 匹配失败：%r", exc)
 
     return list(found.values())
+
+
+def any_process_uses(path: str | os.PathLike[str], max_age: float | None = None) -> list[str]:
+    """兼容接口：返回占用进程列表；无法确认时仍返回空列表。安全清理应使用 check_process_use。"""
+    result = check_process_use(path, max_age=max_age)
+    return result if result is not None else []
 
 
 def paths_in_use(paths: Iterable[str | os.PathLike[str]]) -> dict[str, list[str]]:

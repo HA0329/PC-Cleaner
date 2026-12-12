@@ -23,7 +23,7 @@ EXIT_OK = 0
 EXIT_ERROR = 1
 #: argparse 用法错误（argparse 直接返回，本模块不产生）
 EXIT_USAGE = 2
-#: 执行过程中有目标失败（被占用 / 无权限等）
+#: 执行过程中有目标失败，或目录仅部分清理（仍有子项未处理）
 EXIT_DELETE_FAILED = 3
 #: 需要确认或已被取消 —— **什么都没删**
 EXIT_NEEDS_CONFIRM = 4
@@ -66,20 +66,20 @@ def dangerous_reasons(
 
 
 def exit_code_for(result: Any) -> int:
-    """根据执行结果字典计算退出码（见 ``EXIT_*`` 常量）。"""
+    """根据执行结果字典计算退出码；硬失败或 CLEAR 部分完成均返回 3。"""
     if not isinstance(result, dict):
         return EXIT_OK
     if result.get("needs_confirmation") or result.get("cancelled"):
         return EXIT_NEEDS_CONFIRM
     if result.get("interrupted"):
         return EXIT_INTERRUPTED
-    if result.get("failed"):
+    if result.get("failed") or result.get("skipped"):
         return EXIT_DELETE_FAILED
     return EXIT_OK
 
 
 def status_for(result: Any) -> str:
-    """把执行结果映射为稳定的 ``status`` 字符串。"""
+    """映射状态；failed/skipped 表示未完整执行，安全占用跳过单独计数。"""
     if not isinstance(result, dict):
         return "ok"
     if result.get("needs_confirmation"):
@@ -90,7 +90,7 @@ def status_for(result: Any) -> str:
         return "interrupted"
     if result.get("dry_run"):
         return "dry_run"
-    if result.get("failed"):
+    if result.get("failed") or result.get("skipped"):
         return "partial"
     return "deleted"
 

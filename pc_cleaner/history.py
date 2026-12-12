@@ -35,7 +35,7 @@ import json
 import os
 import time
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Callable, Iterable, Iterator
 
 from .config import audit_path, file_lock, history_path
 
@@ -160,6 +160,68 @@ def record_deletion_audit(
         pass
 
 
+_HISTORY_SUCCESS_MODES = frozenset(
+    {
+        "recycle",
+        "permanent",
+        "partial",
+        "partial_recycle",
+        "partial_permanent",
+        "partial_mixed",
+    }
+)
+
+
+def make_deletion_audit_callback(
+    targets: Iterable[Any],
+    *,
+    enable_history: bool = True,
+    on_event: Callable[[Path, int, str, int], None] | None = None,
+    record_fn: Callable[[Path, int, str, int], None] | None = None,
+) -> tuple[Callable[[Path, int, str, int], None], list[dict[str, Any]]]:
+    """创建各入口共用的删除审计回调，并返回“确实产生删除效果”的目标清单。
+
+    ``processed`` 仅包含至少有子项成功进入回收站/被永久删除的目标，供 undo
+    根据目录目标恢复其回收站子项。失败、主动跳过和扫描后消失的目标不会进入
+    undo 清单，但仍会写入 audit.log（启用历史时）。
+    """
+    action_by_path = {str(t.path): t.action.value for t in targets}
+    processed: list[dict[str, Any]] = []
+
+    def _audit(path: Path, size: int, mode: str, freed: int = 0) -> None:
+        if mode in _HISTORY_SUCCESS_MODES:
+            processed.append(
+                {
+                    "path": str(path),
+                    "size": int(size or 0),
+                    "action": action_by_path.get(str(path), "delete"),
+                }
+            )
+        if enable_history:
+            (record_fn or record_deletion_audit)(path, size, mode, freed)
+        if on_event is not None:
+            on_event(path, size, mode, freed)
+
+    return _audit, processed
+
+
+def record_recycle_bin_audit(result: dict[str, Any], *, enabled: bool = True) -> None:
+    """为清空回收站这一类无普通目标路径的操作写入审计事件。"""
+    if not enabled:
+        return
+    failed = bool(result.get("failed", 0))
+    deleted = bool(result.get("deleted", 0))
+    if failed:
+        mode = "empty_recycle_bin_failed"
+    elif deleted:
+        mode = "empty_recycle_bin"
+    else:
+        mode = "empty_recycle_bin_noop"
+    freed = max(int(result.get("freed", 0) or 0), 0)
+    # 用明确的伪路径标识系统回收站这一特殊目标，而不是伪造真实文件路径。
+    record_deletion_audit(Path("$Recycle.Bin"), freed, mode, freed)
+
+
 def _rotate_audit_if_needed(p: Path) -> None:
     """audit.log 超过 :data:`AUDIT_MAX_BYTES` 时轮转为 ``audit.log.1``（保留一代）。
 
@@ -187,6 +249,11 @@ def make_session(
     categories: list[str],
     targets: list[dict[str, Any]],
     note: str = "",
+    skipped: int = 0,
+    skipped_in_use: int = 0,
+    vanished: int = 0,
+    recycled: int = 0,
+    interrupted: bool = False,
 ) -> dict[str, Any]:
     """构造一个历史会话对象（v0.9.4 起带稳定 ``session_id``）。
 
@@ -200,6 +267,11 @@ def make_session(
         "deleted": deleted,
         "failed": failed,
         "freed": freed,
+        "recycled": recycled,
+        "skipped": skipped,
+        "skipped_in_use": skipped_in_use,
+        "vanished": vanished,
+        "interrupted": bool(interrupted),
         "categories": sorted(set(categories)),
         "targets": targets,
         "note": note,

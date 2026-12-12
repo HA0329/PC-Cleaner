@@ -39,7 +39,7 @@
 | `scan` | 只扫描，未执行任何操作 |
 | `dry_run` | 预览模式，未执行 |
 | `deleted` | 已执行且全部成功 |
-| `partial` | 已执行但存在失败/跳过；也用于（MCP）`undo` 部分恢复成功 |
+| `partial` | 已执行但存在失败或部分清理目标（`action.skipped`）；也用于（MCP）`undo` 部分恢复成功。仅因安全策略而整目标跳过（`skipped_in_use`）或目标已消失（`vanished`）不单独判为 partial |
 | `preview` | （MCP）`preview_delete` 的只读预览 |
 | `needs_confirmation` | 危险操作未获显式授权，**什么都没做** |
 | `needs_repreview` | （MCP）自预览以来出现超阈值新目标或已有目标体积暴涨，拒绝执行（v0.9.28 收紧） |
@@ -56,7 +56,7 @@
 | `0` | 成功 |
 | `1` | 参数 / 配置 / 分类名错误 |
 | `2` | argparse 用法错误（由 argparse 直接返回） |
-| `3` | 执行过程中有目标失败 |
+| `3` | 执行过程中有目标失败，或目录仅部分清理（`action.skipped` 大于 0） |
 | `4` | 需要确认或已取消 —— **什么都没删** |
 | `130` | 用户中断 |
 

@@ -171,8 +171,28 @@ def is_reparse_point(path: Path) -> bool:
     return bool(getattr(st, "st_file_attributes", 0) & 0x400)
 
 
+def _has_reparse_component(path: Path) -> bool:
+    """路径本身或任一父组件是符号链接/junction 时返回 True。
+
+    只检查最终路径是不够的：``base/link/Cache`` 的最终 ``Cache`` 可能是
+    普通目录，但中间的 ``link`` 是指向用户数据目录的 junction。Path.glob
+    能枚举到它，随后对最终目录调用 is_reparse_point() 也发现不了中间链接。
+    因此扫描入口和 glob 候选都逐级检查路径组件；任何组件无法确认时也拒绝。
+    """
+    try:
+        absolute = Path(os.path.abspath(str(path)))
+        current = Path(absolute.anchor)
+        for part in absolute.parts[1:]:
+            current = current / part
+            if is_reparse_point(current):
+                return True
+    except (OSError, ValueError, TypeError):
+        return True
+    return False
+
+
 def _base_scannable(base: Path, is_protected, *, allow_file: bool = False) -> bool:
-    """统一的扫描入口检查（v0.9.28）：存在、类型正确、非重解析点、非受保护。
+    """统一扫描入口检查：存在、类型正确、所有路径组件均非重解析点且非受保护。
 
     此前只有 clear_dir / delete_dir / find_dirs 检查根目录的重解析点，
     glob_files / files_by_rule / zero_byte_files / compact_db / empty_dirs /
@@ -183,7 +203,7 @@ def _base_scannable(base: Path, is_protected, *, allow_file: bool = False) -> bo
     ``allow_file=True`` 供 glob_files 使用（v0.9.10 起 base 可以是单个文件）。
     """
     try:
-        if is_reparse_point(base):
+        if _has_reparse_component(base):
             return False
         if allow_file:
             if not (base.is_dir() or base.is_file()):
@@ -193,6 +213,31 @@ def _base_scannable(base: Path, is_protected, *, allow_file: bool = False) -> bo
     except OSError:
         return False
     return not is_protected(base)
+
+
+def _candidate_within_base_without_links(base: Path, candidate: Path) -> bool:
+    """候选路径必须词法位于 base 内，且 base 到候选的每級組件都不是重解析点。"""
+    try:
+        base_abs = os.path.abspath(str(base))
+        candidate_abs = os.path.abspath(str(candidate))
+        common = os.path.commonpath((base_abs, candidate_abs))
+        if os.path.normcase(common) != os.path.normcase(base_abs):
+            return False
+        relative = os.path.relpath(candidate_abs, base_abs)
+        current = Path(base_abs)
+        if relative == os.curdir:
+            return not _has_reparse_component(current)
+        for part in Path(relative).parts:
+            if part in (os.curdir, ""):
+                continue
+            if part == os.pardir:
+                return False
+            current = current / part
+            if is_reparse_point(current):
+                return False
+    except (OSError, ValueError, TypeError):
+        return False
+    return True
 
 
 # ===========================================================================
@@ -580,7 +625,11 @@ def _safe_glob(base: Path, pattern: str, *, recursive: bool = False) -> Iterator
             return
         except (OSError, ValueError):
             continue
-        yield item
+        # glob pattern 可以含 ``..``，而且也可能穿过 base 内的 junction / symlink
+        # （例如 ``*/Cache`` 命中 ``base/link/Cache``）。不能只检查最终 item：
+        # 最终 Cache 是普通目录时，is_reparse_point(Cache) 看不到中间的 link。
+        if _candidate_within_base_without_links(base, item):
+            yield item
 
 
 def _iter_files_no_reparse(base: Path, pattern: str) -> Iterator[Path]:
@@ -770,15 +819,8 @@ def _scan_clear_dir(
     label = spec.get("label", "")
     targets: list[Target] = []
     for base in _candidate_paths(spec):
-        if not base.exists() or not base.is_dir():
-            continue
-        if is_reparse_point(base):
-            # v0.9.3 安全增强：目标本身是符号链接 / junction 时拒绝。
-            # 此前只对"子项"判重解析点，CLEAR 根若是链接（如 C:\Users\All Users
-            # → C:\ProgramData），会顺着链接清空**链接目标**的内容。
-            logger.warning("跳过符号链接/junction 清空目标（不跟随链接）: %s", base)
-            continue
-        if is_protected(base):
+        if not _base_scannable(base, is_protected):
+            logger.warning("跳过不存在、受保护或路径组件含符号链接/junction 的清空目标: %s", base)
             continue
         size, count = _dir_size(base, is_protected, memo=size_memo)
         if size == 0 and count == 0:
@@ -805,12 +847,8 @@ def _scan_delete_dir(
     label = spec.get("label", "")
     targets: list[Target] = []
     for base in _candidate_paths(spec):
-        if not base.exists() or not base.is_dir():
-            continue
-        if is_reparse_point(base):
-            logger.warning("跳过符号链接/junction 删除目标（不跟随链接）: %s", base)
-            continue
-        if is_protected(base):
+        if not _base_scannable(base, is_protected):
+            logger.warning("跳过不存在、受保护或路径组件含符号链接/junction 的删除目标: %s", base)
             continue
         size, count = _dir_size(base, is_protected, memo=size_memo)
         targets.append(
@@ -1022,9 +1060,7 @@ def _scan_find_dirs(
     targets: list[Target] = []
     skip_in_use = bool(spec.get("skip_if_in_use"))
     for base in bases:
-        if not base.exists() or not base.is_dir():
-            continue
-        if is_reparse_point(base) or is_protected(base):
+        if not _base_scannable(base, is_protected):
             continue
         # 只遍历一层找到候选目录名；找到后不下降（它们本身就是待删目标）
         # 这里仍然使用 DEFAULT_SKIP_DIRNAMES 以加速查找
@@ -1494,10 +1530,17 @@ def _collect_spec_targets(
     seen: set[str] = set()
     collected: list[Target] = []
     for target_spec in spec.get("targets", []):
+        if not isinstance(target_spec, dict):
+            result.skipped += 1
+            continue
         # v0.9.29：校验失败的自定义目标只供 --validate-rules 展示，绝不扫描
         if target_spec.get("_invalid"):
             continue
         ttype = target_spec.get("type")
+        if not isinstance(ttype, str):
+            # 畸形自定义规则：不猜类型，按跳过处理
+            result.skipped += 1
+            continue
         # find_dirs 特殊处理，传入 max_depth
         if ttype == "find_dirs":
             try:

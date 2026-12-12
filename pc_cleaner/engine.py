@@ -178,8 +178,8 @@ def _shred_file(path: Path, passes: int = 1) -> None:
     Windows 兼容：``os.O_SYNC`` 在 Windows 上不存在，因此仅在平台提供时
     启用，并统一调用 ``os.fsync`` 强制物理落盘，保证覆写可靠性。
 
-    passes：覆写遍数（默认 1，上限 7）。覆写失败抛 OSError/PermissionError，
-    由调用方决定是否仍然删除文件。
+    passes：覆写遍数（默认 1，上限 7）。任何写入或 fsync 失败均抛出 OSError；
+    调用方必须中止删除，不能在覆写未完成时继续永久删除。
     """
     if passes < 1:
         passes = 1
@@ -200,12 +200,19 @@ def _shred_file(path: Path, passes: int = 1) -> None:
             chunk = 1024 * 1024  # 1MB 块
             while remaining > 0:
                 n = min(chunk, remaining)
-                os.write(fd, os.urandom(n))
+                data = os.urandom(n)
+                written = 0
+                while written < n:
+                    try:
+                        count = os.write(fd, data[written:])
+                    except InterruptedError:
+                        continue
+                    if count <= 0:
+                        raise OSError("shred 写入未取得进展，覆写不完整")
+                    written += count
                 remaining -= n
-            try:
-                os.fsync(fd)
-            except OSError:
-                pass
+            # fsync 失败意味着无法确认本轮覆写已提交到存储层；必须失败关闭。
+            os.fsync(fd)
     finally:
         os.close(fd)
 
@@ -229,15 +236,15 @@ def _iter_files_no_links(root: Path) -> list[Path]:
     """列出目录内的普通文件，**不跟随也不进入任何重解析点**。
 
     用于 ``--shred`` 预覆写：``Path.rglob`` 在 Windows 上可能把 junction 当作
-    普通目录递归进去，导致覆写链接目标；这里显式剪枝。
+    普通目录递归进去，导致覆写链接目标；这里显式剪枝。目录枚举/元数据检查失败
+    会抛出异常，防止漏掉未覆写文件后仍递归删除整个目录。
     """
     from .scanner import is_reparse_point  # 延迟导入，避免循环依赖
 
     files: list[Path] = []
-    try:
-        children = list(root.iterdir())
-    except OSError:
-        return files
+    # shred 是“全量覆写后才删除”的流程。枚举失败若被当作空目录，
+    # 后续 rmtree 仍会删除未覆写的数据，因此这里必须向上抛出并中止删除。
+    children = list(root.iterdir())
     for child in children:
         try:
             if is_reparse_point(child):
@@ -247,7 +254,7 @@ def _iter_files_no_links(root: Path) -> list[Path]:
             elif child.is_file():
                 files.append(child)
         except OSError:
-            continue
+            raise
     return files
 
 
@@ -436,12 +443,10 @@ def _delete_path(
             allow_clear_under_protected=allow_clear_under_protected,
         )
         if shred:
-            # 先覆写目录内所有文件（递归，显式跳过 junction / 符号链接）
+            # 先覆写目录内所有文件（递归，显式跳过 junction / 符号链接）。
+            # 任一文件枚举/覆写失败都必须中止整棵目录删除；不能跳过后 rmtree。
             for child in _iter_files_no_links(real):
-                try:
-                    _shred_file(child, passes=shred_passes)
-                except OSError:
-                    continue
+                _shred_file(child, passes=shred_passes)
         _rmtree(
             real,
             is_protected,
@@ -450,11 +455,8 @@ def _delete_path(
         return CleanMode.PERMANENT
     else:
         if shred:
-            # 先覆写内容，再删除文件（覆写失败仍尝试删除，避免留下文件）
-            try:
-                _shred_file(real, passes=shred_passes)
-            except OSError:
-                pass
+            # 先完整覆写内容；覆写失败直接抛出，保留文件供用户处理/恢复。
+            _shred_file(real, passes=shred_passes)
             os.remove(str(real))
         else:
             os.remove(str(real))
@@ -500,12 +502,15 @@ def _clear_dir_content(
     try:
         children = list(path.iterdir())
     except OSError:
-        return (0, 0)
+        # 枚举失败不是“目录为空”：必须报告失败，避免上层把未知状态记成跳过/成功。
+        return (0, 1)
     for child in children:
         try:
             if is_reparse_point(child):
                 continue
         except OSError:
+            # 无法确认是否为重解析点时，不碰该子项，但明确报告不完整。
+            failed += 1
             continue
         # 防御：清空时逐个跳过受保护子项（如缓存目录里混入的用户数据 /
         # .git / 微信数据目录 / junction）。
@@ -558,23 +563,23 @@ IN_USE_MAX_AGE = 5.0
 
 
 def _in_use_reason(path: Path) -> str:
-    """目标是否被运行中进程占用；是则返回原因描述，否则空串（v0.9.3）。
-
-    依赖 :mod:`pc_cleaner.proc`（psutil 默认依赖，导入失败时 PowerShell 回退）；
-    该模块不可用或检测失败时返回空串（不阻断删除，保持原有行为）。
-    v0.9.29：传 ``max_age=IN_USE_MAX_AGE``，不再沿用扫描期的 60s 旧快照。
-    """
+    """返回占用原因；检测后端不可用时返回明确的“无法确认”原因。"""
     try:
-        from .proc import any_process_uses
-    except Exception:  # noqa: BLE001
-        return ""
+        from .proc import check_process_use
+    except Exception as exc:  # noqa: BLE001 安全规则启用时，导入失败必须失败关闭
+        logger.debug("进程占用检测模块导入失败：%r", exc)
+        return "无法确认进程占用状态（检测模块不可用）"
     try:
-        users = any_process_uses(path, max_age=IN_USE_MAX_AGE)
-    except Exception:  # noqa: BLE001
-        return ""
+        users = check_process_use(path, max_age=IN_USE_MAX_AGE)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("进程占用检测失败：%r", exc)
+        return "无法确认进程占用状态（检测异常）"
+    if users is None:
+        return "无法确认进程占用状态（检测后端不可用或查询失败）"
     if not users:
         return ""
     return "、".join(str(u) for u in list(users)[:3])
+
 
 
 def delete_targets(
@@ -611,8 +616,9 @@ def delete_targets(
 
     ``shred_passes``：覆写遍数（默认 1，上限 7），仅 ``shred=True`` 时生效。
 
-    ``audit``：每成功处理一个目标时回调 ``(path, size, mode, freed)``，
-    用于审计日志/历史（``freed`` 为该目标实际释放的字节数）。
+    ``audit``：每个目标完成处理时回调 ``(path, size, mode, freed)``，
+    包含成功、部分成功、失败、跳过和消失等最终状态。回调异常只记日志，
+    不得改变实际删除结果或计数。
 
     安全（v0.9.10）：``mode=RECYCLE`` 而 send2trash 不可用时，**整批拒绝执行**
     （全部计入 ``failed``、不删任何文件），绝不静默降级为永久删除。
@@ -624,6 +630,21 @@ def delete_targets(
     is_protected = make_protect_check()
     on_progress = on_progress or (lambda i, total, msg: None)
     audit = audit or (lambda path, size, mode_name, freed: None)
+
+    def emit_audit(path: Path, size: int, mode_name: str, freed_here: int = 0) -> None:
+        """隔离持久化/观察回调异常，避免“已经删掉却被记为 failed”。"""
+        try:
+            audit(path, size, mode_name, freed_here)
+        except Exception:  # noqa: BLE001 审计问题不能反向污染实际执行状态
+            logger.exception("删除审计回调失败: %s (%s)", path, mode_name)
+
+    def emit_progress(i: int, msg: str) -> None:
+        """进度展示失败不应改变已经完成的文件系统操作结果。"""
+        try:
+            on_progress(i, total, msg)
+        except Exception:  # noqa: BLE001 KeyboardInterrupt 仍会正常向上传播
+            logger.exception("删除进度回调失败: %s", msg)
+
     total = len(targets)
     deleted = 0
     failed = 0
@@ -638,8 +659,8 @@ def delete_targets(
     if recycle_mode and not HAS_SEND2TRASH:
         for i, t in enumerate(targets, start=1):
             failed += 1
-            audit(t.path, 0, "recycle_unavailable", 0)
-            on_progress(i, total, f"[跳过] {t.path}（{RECYCLE_UNAVAILABLE_REASON}）")
+            emit_audit(t.path, 0, "recycle_unavailable", 0)
+            emit_progress(i, f"[跳过] {t.path}（{RECYCLE_UNAVAILABLE_REASON}）")
         logger.error("拒绝执行：%s", RECYCLE_UNAVAILABLE_REASON)
         return {
             "deleted": 0,
@@ -665,27 +686,31 @@ def delete_targets(
                 # v0.9.13：缓存/临时目录在程序运行时不再整目标跳过；
                 # 只对未锁定子项逐项清理，锁定项由 _clear_dir_content 跳过。
                 # npm _npx、系统更新缓存等危险目标仍保持整目标跳过。
+                detection_unknown = in_use_reason.startswith("无法确认进程占用状态")
                 if in_use_reason and not (
-                    t.action is TargetAction.CLEAR and t.partial_if_in_use
+                    not detection_unknown
+                    and t.action is TargetAction.CLEAR
+                    and t.partial_if_in_use
                 ):
                     skipped_in_use += 1
-                    audit(t.path, 0, "skipped_in_use", 0)
-                    on_progress(i, total, f"[跳过] {t.path}（正被进程占用: {in_use_reason}）")
+                    emit_audit(t.path, 0, "skipped_in_use", 0)
+                    status_text = "占用状态无法确认" if detection_unknown else "正被进程占用"
+                    emit_progress(i, f"[跳过] {t.path}（{status_text}: {in_use_reason}）")
                     continue
 
             if t.action is TargetAction.COMPACT:
                 # 数据库压缩：VACUUM 重写文件，不删除数据
                 freed_here = compact_database(t.path)
                 freed += freed_here
-                audit(t.path, t.size, "compact", freed_here)
+                emit_audit(t.path, t.size, "compact", freed_here)
             elif t.kind is TargetKind.FILE:
                 # v0.9.10：以**删除前后实测差**计入 freed；目标若在扫描后已消失，
                 # 记 vanished 而不是"删除成功 + 释放 t.size"。
                 before = _path_size_now(t.path)
                 if before == 0 and not t.path.exists():
                     vanished += 1
-                    audit(t.path, 0, "vanished", 0)
-                    on_progress(i, total, f"[跳过] {t.path}（目标已不存在，无需清理）")
+                    emit_audit(t.path, 0, "vanished", 0)
+                    emit_progress(i, f"[跳过] {t.path}（目标已不存在，无需清理）")
                     continue
                 actual_mode = _delete_path(
                     t.path,
@@ -698,11 +723,11 @@ def delete_targets(
                 )
                 if actual_mode is CleanMode.RECYCLE:
                     recycled += before
-                    audit(t.path, before, actual_mode.value, 0)
+                    emit_audit(t.path, before, actual_mode.value, 0)
                 else:
                     freed_here = max(before - _path_size_now(t.path), 0)
                     freed += freed_here
-                    audit(t.path, before, actual_mode.value, freed_here)
+                    emit_audit(t.path, before, actual_mode.value, freed_here)
             elif t.action is TargetAction.CLEAR:
                 # 清空目录内容（保留目录本身）
                 # v0.9.18：先确认目标还在；扫描后消失的目标不能算 deleted。
@@ -712,8 +737,8 @@ def delete_targets(
                     exists_before = False
                 if not exists_before:
                     vanished += 1
-                    audit(t.path, 0, "vanished", 0)
-                    on_progress(i, total, f"[跳过] {t.path}（目标已不存在，无需清理）")
+                    emit_audit(t.path, 0, "vanished", 0)
+                    emit_progress(i, f"[跳过] {t.path}（目标已不存在，无需清理）")
                     continue
                 before = _dir_size_now(t.path)
                 clear_stats: dict[str, int] = {}
@@ -727,7 +752,12 @@ def delete_targets(
                     shred_passes=shred_passes,
                     stats=clear_stats,
                 )
-                after = _dir_size_now(t.path)
+                try:
+                    after = _dir_size_now(t.path)
+                except OSError as exc:
+                    # 子项操作已经执行；测量失败不能把已完成的清理改记为 failed。
+                    logger.warning("目录内容已处理但无法测量剩余体积，释放量按 0 记: %s (%s)", t.path, exc)
+                    after = before
                 recycled_here = clear_stats.get("recycle", 0)
                 freed_here = clear_stats.get("permanent", 0)
                 if not clear_stats:
@@ -741,11 +771,12 @@ def delete_targets(
                         still_there = False
                     if not still_there:
                         vanished += 1
-                        audit(t.path, 0, "vanished", 0)
-                        on_progress(i, total, f"[跳过] {t.path}（目标已不存在，无需清理）")
+                        emit_audit(t.path, 0, "vanished", 0)
+                        emit_progress(i, f"[跳过] {t.path}（目标已不存在，无需清理）")
                     else:
                         skipped += 1
-                        on_progress(i, total, f"[跳过] {t.path}（没有可清理的子项）")
+                        emit_audit(t.path, 0, "skipped", 0)
+                        emit_progress(i, f"[跳过] {t.path}（没有可清理的子项）")
                     continue
                 recycled += recycled_here
                 freed += freed_here
@@ -758,24 +789,37 @@ def delete_targets(
                     # 一个都没删掉：计入失败/占用，避免"假装成功"
                     if in_use_reason:
                         skipped_in_use += 1
-                        audit(t.path, 0, "skipped_in_use", 0)
-                        on_progress(
-                            i, total,
+                        emit_audit(t.path, 0, "skipped_in_use", 0)
+                        emit_progress(
+                            i,
                             f"[跳过] {t.path}（正被进程占用，未能清理任何子项: {in_use_reason}）",
                         )
                     else:
                         failed += 1
-                        audit(t.path, 0, "failed", 0)
-                        on_progress(i, total, f"[跳过] {t.path}（{clear_failed} 个子项被占用）")
+                        emit_audit(t.path, 0, "failed", 0)
+                        emit_progress(i, f"[跳过] {t.path}（{clear_failed} 个子项处理失败）")
                     continue
-                if recycled_here and not freed_here:
-                    audit(t.path, recycled_here, CleanMode.RECYCLE.value, 0)
-                elif freed_here:
-                    audit(t.path, freed_here, CleanMode.PERMANENT.value, freed_here)
-                else:
-                    audit(t.path, 0, mode.value, 0)
                 if clear_failed:
+                    # 有子项成功、也有子项失败：保留部分完成状态；审计模式仍
+                    # 明确包含成功子项的删除方式，历史可以继续识别可恢复目标。
                     skipped += 1
+                    if recycled_here and freed_here:
+                        audit_mode = "partial_mixed"
+                    elif recycled_here:
+                        audit_mode = "partial_recycle"
+                    elif freed_here:
+                        audit_mode = "partial_permanent"
+                    else:
+                        audit_mode = "partial"
+                    emit_audit(
+                        t.path, recycled_here + freed_here, audit_mode, freed_here
+                    )
+                elif recycled_here and not freed_here:
+                    emit_audit(t.path, recycled_here, CleanMode.RECYCLE.value, 0)
+                elif freed_here:
+                    emit_audit(t.path, freed_here, CleanMode.PERMANENT.value, freed_here)
+                else:
+                    emit_audit(t.path, 0, mode.value, 0)
             else:  # DELETE directory
                 before = _dir_size_now(t.path)
                 actual_mode = _delete_path(
@@ -789,26 +833,36 @@ def delete_targets(
                 )
                 if actual_mode is CleanMode.RECYCLE:
                     recycled += before
-                    audit(t.path, before, actual_mode.value, 0)
+                    emit_audit(t.path, before, actual_mode.value, 0)
                 else:
-                    freed_here = max(before - _dir_size_now(t.path), 0)
+                    # _delete_path 已成功返回后，目录不存在是预期结果，不应再由
+                    # _dir_size_now 的 FileNotFoundError 把成功删除误判为 vanished。
+                    try:
+                        after = 0 if not t.path.exists() else _dir_size_now(t.path)
+                    except OSError as exc:
+                        # 删除已成功，后置测量失败只能让释放量未知，不能回滚删除计数。
+                        logger.warning("目录已处理但无法测量删除后体积，释放量按 0 记: %s (%s)", t.path, exc)
+                        after = before
+                    freed_here = max(before - after, 0)
                     freed += freed_here
-                    audit(t.path, before, actual_mode.value, freed_here)
+                    emit_audit(t.path, before, actual_mode.value, freed_here)
             deleted += 1
-            on_progress(i, total, t.describe())
+            emit_progress(i, t.describe())
         except FileNotFoundError:
             # 目标在扫描之后、删除之前消失了：无事可做，不算删除成功
             vanished += 1
-            audit(t.path, 0, "vanished", 0)
-            on_progress(i, total, f"[跳过] {t.path}（目标已不存在，无需清理）")
+            emit_audit(t.path, 0, "vanished", 0)
+            emit_progress(i, f"[跳过] {t.path}（目标已不存在，无需清理）")
         except (PermissionError, OSError) as exc:
-            # 预期的权限/占用错误，跳过
+            # 预期的权限/占用错误，明确写入失败审计。
             failed += 1
-            on_progress(i, total, f"[跳过] {t.path} ({exc})")
+            emit_audit(t.path, 0, "failed", 0)
+            emit_progress(i, f"[跳过] {t.path} ({exc})")
         except Exception as exc:  # 非预期异常，记录日志
             logger.exception("删除目标 %s 时发生非预期异常: %s", t.path, exc)
             failed += 1
-            on_progress(i, total, f"[错误] {t.path} (异常: {exc})")
+            emit_audit(t.path, 0, "failed", 0)
+            emit_progress(i, f"[错误] {t.path} (异常: {exc})")
     return {
         "deleted": deleted,
         "failed": failed,

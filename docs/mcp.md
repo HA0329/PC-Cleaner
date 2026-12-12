@@ -35,7 +35,7 @@ python -m pc_cleaner --mcp --mcp-allow-delete    # 额外暴露 delete / undo
 | `history` | `limit?: int` | 最近会话（含 `session_id`） |
 | `registry_scan` | — | 注册表垃圾候选（卸载残留 / MuiCache 孤儿 / 失效 App Paths），**只读** |
 | `preview_delete` | `categories: string[]`（必填）、`mode?: "recycle"\|"permanent"`、`deep?`、`min_size_mb?`、`older_than_days?`、`ext?` | `confirm_token`、`expires_in_seconds`、`targets[]`、`total_bytes`、`dangerous[]` |
-| `delete` | `confirm_token: string`（必填）、`acknowledge_danger?: bool` | `status`（`deleted` / `partial` / `needs_repreview`）、`history_recorded`、`already_gone`、`result{freed_bytes, recycled_bytes, skipped_in_use, vanished…}`；`needs_repreview` 时附 `new_targets[]` / `grown_targets[]` 及对应字节数 |
+| `delete` | `confirm_token: string`（必填）、`acknowledge_danger?: bool` | `status`（`deleted` / `partial` / `needs_repreview`）；硬失败或目录部分清理返回 `partial`，单纯安全占用跳过/目标已消失单独计数；同时返回 `history_recorded`、`already_gone`、`result{freed_bytes, recycled_bytes, skipped, skipped_in_use, vanished…}` |
 | `undo` | `session_id?`（优先精确匹配 `session_id`，回退按 `ts`）、`dry_run?` | `status`（`restored` / `partial` / `failed` / `dry_run`）、`restored[]`、`skipped[]`、`restored_count`、`requested_count` |
 
 > v0.9.9：MCP `delete` 现在与交互式流程一样写 `history.json` + `audit.log`

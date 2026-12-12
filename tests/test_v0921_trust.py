@@ -35,13 +35,13 @@ def _by_key():
 def test_counts_and_trust_are_complete() -> None:
     specs = _specs()
     assert len(specs) == 40
-    assert sum(len(s["targets"]) for s in specs) == 390
-    assert sum(1 for s in specs for t in s["targets"] if t.get("deep_only")) == 35
+    assert sum(len(s["targets"]) for s in specs) == 413
+    assert sum(1 for s in specs for t in s["targets"] if t.get("deep_only")) == 37
     assert validate_rules(specs) == []
     assert validate_rule_trust(specs) == []
     summary = trust_summary(specs)
     assert summary["trusted_categories"] == 40
-    assert summary["documented_targets"] == 390
+    assert summary["documented_targets"] == 413
     assert summary["low_confidence"] == [
         "downloads",
         "forensic_logs",
@@ -77,6 +77,13 @@ def test_sources_resolve_and_have_urls() -> None:
         "notion-support",
         "obsidian-support",
         "signal-support",
+        "poetry-docs",
+        "microsoft-delivery-optimization",
+        "jetbrains-ide-docs",
+        "android-developers",
+        "unity-upm-docs",
+        "feishu-support",
+        "wps-support",
     }
     for sid, src in sources.items():
         assert src["name"]
@@ -199,7 +206,7 @@ def test_rules_audit_doc_is_current() -> None:
     assert doc.exists()
     text = doc.read_text(encoding="utf-8")
     assert "分类 | 40" in text
-    assert "目标 | 390" in text
+    assert "目标 | 413" in text
     assert "forensic_logs" in text
     proc = subprocess.run(
         [sys.executable, str(ROOT / "tools" / "audit_rules.py"), "--check"],

@@ -333,3 +333,89 @@ def test_undo_rejects_permanent_session(monkeypatch):
     )
     payload = _payload(_call("undo", {}))
     assert payload["ok"] is False and "无法恢复" in payload["error"]
+
+
+def test_delete_rejects_action_drift_even_when_size_is_unchanged(tmp_path, monkeypatch):
+    """预览 DELETE、执行前变成 CLEAR，必须重新预览而不能静默改变动作。"""
+    original = Target(
+        path=tmp_path / "action-drift-dir",
+        kind=TargetKind.DIR,
+        action=TargetAction.DELETE,
+        category="system_temp",
+        size=10,
+    )
+    changed = Target(
+        path=original.path,
+        kind=TargetKind.DIR,
+        action=TargetAction.CLEAR,
+        category=original.category,
+        size=original.size,
+    )
+    state = {"n": 0}
+
+    def fake_scan(cats, deep):
+        state["n"] += 1
+        return ([_category([original if state["n"] == 1 else changed])], [])
+
+    monkeypatch.setattr(mcp, "_scan_categories", fake_scan)
+    monkeypatch.setattr(
+        mcp, "delete_targets", lambda *a, **k: pytest.fail("动作漂移后不得执行删除")
+    )
+    token = _payload(_call("preview_delete", {"categories": ["system_temp"]}))["confirm_token"]
+    payload = _payload(_call("delete", {"confirm_token": token}))
+
+    assert payload["ok"] is False
+    assert payload["status"] == "needs_repreview"
+    assert payload["changed_targets"][0]["before"]["action"] == "delete"
+    assert payload["changed_targets"][0]["now"]["action"] == "clear"
+    assert token not in mcp._MANIFESTS
+
+
+def test_delete_rejects_category_or_risk_drift(tmp_path, monkeypatch):
+    """分类/风险变化也属于授权语义变化，不能复用旧 token。"""
+    original = _target(tmp_path, "risk-drift.bin", 10)
+    changed = Target(
+        path=original.path,
+        kind=original.kind,
+        action=original.action,
+        category="downloads",
+        size=original.size,
+        risk="risky",
+    )
+    state = {"n": 0}
+
+    def fake_scan(cats, deep):
+        state["n"] += 1
+        return ([_category([original if state["n"] == 1 else changed])], [])
+
+    monkeypatch.setattr(mcp, "_scan_categories", fake_scan)
+    monkeypatch.setattr(
+        mcp, "delete_targets", lambda *a, **k: pytest.fail("风险语义漂移后不得执行删除")
+    )
+    token = _payload(_call("preview_delete", {"categories": ["system_temp"]}))["confirm_token"]
+    payload = _payload(_call("delete", {"confirm_token": token}))
+
+    assert payload["status"] == "needs_repreview"
+    assert payload["changed_targets"][0]["before"]["category"] == "system_temp"
+    assert payload["changed_targets"][0]["now"]["category"] == "downloads"
+
+
+def test_delete_rejects_category_risk_level_drift(tmp_path, monkeypatch):
+    """分类级风险从 safe 升为 risky，即使 Target 无风险覆盖也必须重预览。"""
+    target = _target(tmp_path, "category-risk-drift.bin", 10)
+    state = {"n": 0}
+
+    def fake_scan(cats, deep):
+        state["n"] += 1
+        risk = "safe" if state["n"] == 1 else "risky"
+        return ([_category([target], risk=risk)], [])
+
+    monkeypatch.setattr(mcp, "_scan_categories", fake_scan)
+    monkeypatch.setattr(
+        mcp, "delete_targets", lambda *a, **k: pytest.fail("风险升级后不得执行删除")
+    )
+    token = _payload(_call("preview_delete", {"categories": ["system_temp"]}))["confirm_token"]
+    payload = _payload(_call("delete", {"confirm_token": token}))
+
+    assert payload["status"] == "needs_repreview"
+    assert payload["category_risk_changed"] is True

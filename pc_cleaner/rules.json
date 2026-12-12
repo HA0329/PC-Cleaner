@@ -1,6 +1,6 @@
 {
   "version": "0.9.29",
-  "description": "PC Junk Cleaner 内置清理规则（基于本机实测 + BleachBit/Dism++ 吸收扩充）。v0.9.3 安全加固：删除 clear_dir %LOCALAPPDATA%/npm-cache 父规则（它会连带清空正在运行的 npx/AI 工具，改为只清 _npx/_cacache/_logs）；删除微信 3.x 数据目录、ProgramData/Package Cache、WinSxS、$Recycle.Bin、System32/config/systemprofile 等不可逆或不受支持的规则；新增 ALLOWED_CLEAR_UNDER_PROTECTED（%WINDIR%/System32/LogFiles 与 %WINDIR%/System32/winevt/Logs 仅允许清空内容，根目录不可删）；缓存类规则批量加 skip_if_in_use（被运行中进程占用时跳过）；find_dirs 一律显式 max_depth；chkdsk found.* 由 delete 改为 clear。v0.9.2 增强（本机实测校准）：微信 4.x 补齐 xplugin 插件模块（本机 636MB）与 radium 小程序容器缓存（本机 173MB）、网络缓存通配 net_*、3.x 遗留日志；开发缓存补齐 npm _npx（本机 212MB）/ _cacache / _logs、corepack、各盘根 pnpm store、Maven 仓库、VS Code 日志、JetBrains 日志；新增 system_logs 分类（DISM/CBS/waasmedic/SIH/NetSetup 日志、System32\\LogFiles、setupapi/setuperr 安装日志、USOShared/USOPrivate 更新状态、传递优化缓存、Panther、security\\logs 等）；直播伴侣补齐 perfectworldarena Partitions 与日志；Steam 着色器缓存加规则级 max_depth 避免遍历上百 GB 游戏目录。v0.9.1：所有规则改用标准环境变量/应用默认位置表达，跨机器、跨用户皆可用；补充微信 4.x 升级包与日志缓存、NVIDIA App/Overlay 界面缓存、WebView2 嵌入式浏览器缓存、本地游戏/直播伴侣缓存与 LocalLow GPU 缓存。v0.9.0：BleachBit 浏览器站点数据（DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎、同步数据）、浏览器数据库压缩（compact_db，VACUUM 释放碎片不删数据）、Dism++ 空间回收补充（Windows 事件日志、崩溃内存转储 MEMORY.DMP、.NET 原生映像缓存）。 v0.9.9 新增：broken_shortcuts（失效快捷方式 —— 纯 Python 解析 .lnk，只清「目标所在卷可访问但目标确实不存在」的死链；离线盘/移动盘/网络共享/URL/系统命名空间一律不动，Startup 默认排除）与 usage_traces（使用痕迹 —— 最近文档、跳转列表、PowerShell 命令历史；同时把 Recent 从 system_temp 移出，不再被 safe 分类静默清空）。分类数 34、目标数 300（v0.9.22 起为 38 分类 / 330 目标）。 v0.9.12：新增下载安装包/未完成下载/已解压压缩包、系统级 WER，扩展系统/GPU/通信/浏览器缓存覆盖。 v0.9.13：Office/Adobe/微信小程序缓存改为默认清理；缓存/临时目录被占用时只清未锁定子项。 v0.9.14：菜单新增一键推荐（p）、深度切换（D）、管理员重启（e），并把 rules.json 的分类说明展示到详情页。 v0.9.15：工程质量整改（ruff/mypy 闸门、仓库卫生、异常链与流重配健壮性），规则内容未变。 v0.9.16：精简 README/CHANGELOG 文档（旧版本记录归档），规则内容未变。 v0.9.18：system_logs 改为 moderate + require_admin，移除安全审计日志/事件日志归档/SystemData 三个高风险目标；delete_dir 支持 paths；统计与校验修复。 v0.9.19：database_compact 降为 moderate；java/crash 的系统字体缓存、遥测 ServiceStore 移入 system_admin；目标数 301→300。 v0.9.21：规则可信度工程（36 分类 / 300 目标）：新增 sources 证据目录与 category.trust（confidence/sources/reviewed_at/verification/scope/rationale）；修正 Firefox/Opera 缓存 Local 路径与 Zoom data 路径；事件日志 .evtx 移入 forensic_logs（risky + 管理员 + 不随 --all），OneDrive FileCoAuth 移入 cloud_reauth（moderate + 不随 --all）；dev_caches/usage_traces 改为 all_excluded；重复规则登记 overlap；新增规则可信度静态校验与审计文档。 v0.9.22：新增虚拟化/容器缓存（VMware、Docker、VirtualBox、WSL）与远程控制日志（ToDesk、向日葵、AnyDesk、TeamViewer）两类，共 24 条；system_logs 补 IIS/IIS Express/ASP.NET/WindowsBackup/MeasuredBoot 6 条；目标数 300→330，分类数 36→38。新分类均为 moderate、需管理员、all_excluded，只清日志/缓存，不碰 VM 磁盘、Docker 镜像/卷、远控配置或凭据；路径先按官方文档与安装目录候选登记，置信度 low，待 Windows 实机复核。 v0.9.23：新增 app_caches_extra（40 条，low，all_excluded）：Office/WPS、Adobe/设计软件、DingTalk/QQ/网易云/WXWork、EA/Ubisoft/Rockstar/Minecraft/Roblox/Epic/Battle.net/GOG/Riot 日志，以及 Chromium/Edge Beta/Dev/Canary 与 Chrome Beta/Dev/Canary 缓存。只清 Cache/Logs，不碰文档、聊天记录、游戏存档、配置；路径待 Windows 实机复核。目标数 330→370，分类数 38→39。 v0.9.24：菜单新增 o 目标级选择（只清分类下部分目标），选择后显示已选分类/目标/可释放空间，目标行按分类风险标 [谨慎]/[高风险]。 v0.9.25：新增 collab_app_caches（20 条，medium，all_excluded）：Microsoft Store、OneDrive、Slack/Discord/Teams 的日志与 Service Worker、VS Code、Notion/Obsidian/Signal 的 Electron 缓存；只清可重建缓存，不碰聊天记录、登录态、云文件、扩展和设置。目标数 370→390，分类数 39→40。 v0.9.26：交互菜单 o 无参数时进入跨分类逐项目标勾选表，可多次进入不同分类累计目标，动态显示已选分类/目标/可释放；o <编号> 保留单分类快捷方式。规则数不变（40 分类 / 390 目标）。 v0.9.27：跨分类目标选择支持 1.2,3.4 表达式（分类.目标；可 1.2-4、2.all、1.2+3），原子校验，任一编号无效则整条不生效。规则数不变（40 分类 / 390 目标）。",
+  "description": "PC Junk Cleaner 内置清理规则（基于本机实测 + BleachBit/Dism++ 吸收扩充）。v0.9.3 安全加固：删除 clear_dir %LOCALAPPDATA%/npm-cache 父规则（它会连带清空正在运行的 npx/AI 工具，改为只清 _npx/_cacache/_logs）；删除微信 3.x 数据目录、ProgramData/Package Cache、WinSxS、$Recycle.Bin、System32/config/systemprofile 等不可逆或不受支持的规则；新增 ALLOWED_CLEAR_UNDER_PROTECTED（%WINDIR%/System32/LogFiles 与 %WINDIR%/System32/winevt/Logs 仅允许清空内容，根目录不可删）；缓存类规则批量加 skip_if_in_use（被运行中进程占用时跳过）；find_dirs 一律显式 max_depth；chkdsk found.* 由 delete 改为 clear。v0.9.2 增强（本机实测校准）：微信 4.x 补齐 xplugin 插件模块（本机 636MB）与 radium 小程序容器缓存（本机 173MB）、网络缓存通配 net_*、3.x 遗留日志；开发缓存补齐 npm _npx（本机 212MB）/ _cacache / _logs、corepack、各盘根 pnpm store、Maven 仓库、VS Code 日志、JetBrains 日志；新增 system_logs 分类（DISM/CBS/waasmedic/SIH/NetSetup 日志、System32\\LogFiles、setupapi/setuperr 安装日志、USOShared/USOPrivate 更新状态、传递优化缓存、Panther、security\\logs 等）；直播伴侣补齐 perfectworldarena Partitions 与日志；Steam 着色器缓存加规则级 max_depth 避免遍历上百 GB 游戏目录。v0.9.1：所有规则改用标准环境变量/应用默认位置表达，跨机器、跨用户皆可用；补充微信 4.x 升级包与日志缓存、NVIDIA App/Overlay 界面缓存、WebView2 嵌入式浏览器缓存、本地游戏/直播伴侣缓存与 LocalLow GPU 缓存。v0.9.0：BleachBit 浏览器站点数据（DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎、同步数据）、浏览器数据库压缩（compact_db，VACUUM 释放碎片不删数据）、Dism++ 空间回收补充（Windows 事件日志、崩溃内存转储 MEMORY.DMP、.NET 原生映像缓存）。 v0.9.9 新增：broken_shortcuts（失效快捷方式 —— 纯 Python 解析 .lnk，只清「目标所在卷可访问但目标确实不存在」的死链；离线盘/移动盘/网络共享/URL/系统命名空间一律不动，Startup 默认排除）与 usage_traces（使用痕迹 —— 最近文档、跳转列表、PowerShell 命令历史；同时把 Recent 从 system_temp 移出，不再被 safe 分类静默清空）。分类数 34、目标数 300（v0.9.22 起为 38 分类 / 330 目标）。 v0.9.12：新增下载安装包/未完成下载/已解压压缩包、系统级 WER，扩展系统/GPU/通信/浏览器缓存覆盖。 v0.9.13：Office/Adobe/微信小程序缓存改为默认清理；缓存/临时目录被占用时只清未锁定子项。 v0.9.14：菜单新增一键推荐（p）、深度切换（D）、管理员重启（e），并把 rules.json 的分类说明展示到详情页。 v0.9.15：工程质量整改（ruff/mypy 闸门、仓库卫生、异常链与流重配健壮性），规则内容未变。 v0.9.16：精简 README/CHANGELOG 文档（旧版本记录归档），规则内容未变。 v0.9.18：system_logs 改为 moderate + require_admin，移除安全审计日志/事件日志归档/SystemData 三个高风险目标；delete_dir 支持 paths；统计与校验修复。 v0.9.19：database_compact 降为 moderate；java/crash 的系统字体缓存、遥测 ServiceStore 移入 system_admin；目标数 301→300。 v0.9.21：规则可信度工程（36 分类 / 300 目标）：新增 sources 证据目录与 category.trust（confidence/sources/reviewed_at/verification/scope/rationale）；修正 Firefox/Opera 缓存 Local 路径与 Zoom data 路径；事件日志 .evtx 移入 forensic_logs（risky + 管理员 + 不随 --all），OneDrive FileCoAuth 移入 cloud_reauth（moderate + 不随 --all）；dev_caches/usage_traces 改为 all_excluded；重复规则登记 overlap；新增规则可信度静态校验与审计文档。 v0.9.22：新增虚拟化/容器缓存（VMware、Docker、VirtualBox、WSL）与远程控制日志（ToDesk、向日葵、AnyDesk、TeamViewer）两类，共 24 条；system_logs 补 IIS/IIS Express/ASP.NET/WindowsBackup/MeasuredBoot 6 条；目标数 300→330，分类数 36→38。新分类均为 moderate、需管理员、all_excluded，只清日志/缓存，不碰 VM 磁盘、Docker 镜像/卷、远控配置或凭据；路径先按官方文档与安装目录候选登记，置信度 low，待 Windows 实机复核。 v0.9.23：新增 app_caches_extra（40 条，low，all_excluded）：Office/WPS、Adobe/设计软件、DingTalk/QQ/网易云/WXWork、EA/Ubisoft/Rockstar/Minecraft/Roblox/Epic/Battle.net/GOG/Riot 日志，以及 Chromium/Edge Beta/Dev/Canary 与 Chrome Beta/Dev/Canary 缓存。只清 Cache/Logs，不碰文档、聊天记录、游戏存档、配置；路径待 Windows 实机复核。目标数 330→370，分类数 38→39。 v0.9.24：菜单新增 o 目标级选择（只清分类下部分目标），选择后显示已选分类/目标/可释放空间，目标行按分类风险标 [谨慎]/[高风险]。 v0.9.25：新增 collab_app_caches（20 条，medium，all_excluded）：Microsoft Store、OneDrive、Slack/Discord/Teams 的日志与 Service Worker、VS Code、Notion/Obsidian/Signal 的 Electron 缓存；只清可重建缓存，不碰聊天记录、登录态、云文件、扩展和设置。目标数 370→390，分类数 39→40。 v0.9.26：交互菜单 o 无参数时进入跨分类逐项目标勾选表，可多次进入不同分类累计目标，动态显示已选分类/目标/可释放；o <编号> 保留单分类快捷方式。规则数不变（40 分类 / 390 目标）。 v0.9.27：跨分类目标选择支持 1.2,3.4 表达式（分类.目标；可 1.2-4、2.all、1.2+3），原子校验，任一编号无效则整条不生效。规则数不变（40 分类 / 390 目标）。 v0.9.30 规则扩展：开发缓存新增 Poetry 官方缓存目录；补充 Edge/Chrome Beta/Dev/Canary 的 Code Cache/GPUCache（低置信度、仅显式选择）；修正 Delivery Optimization 缓存路径为 Microsoft Learn 记录的 NetworkService 默认位置。 v0.9.30 浏览器缓存扩展：补充 Brave/Vivaldi/Opera 的代码缓存与 Service Worker CacheStorage，以及 Firefox 启动/着色器/缩略图缓存；统一放在低置信度 opt-in 类别。 v0.9.30.1：开发工具覆盖补充 JetBrains/Android Studio 日志与 Unity Package Manager 默认全局缓存；修正 JetBrains 日志路径应位于 LocalAppData，明确不清 Local History。",
   "note": "路径支持 Windows 环境变量（%TEMP% / %LOCALAPPDATA% / %APPDATA% / %WINDIR% / %USERPROFILE% / %SYSTEMDRIVE%）、~ 与 <CWD> 占位符；分隔符统一使用 /，运行时自动规范化。带 \"deep_only\": true 的规则只在 --deep 深度模式下启用；require_admin: true 表示需管理员权限。find_dirs 可带 \"max_depth\" 限制下探层数（避免遍历巨型目录）；glob_files / files_by_rule / zero_byte_files 可带 \"ext\" 扩展名过滤；\"skip_if_in_use\": true 表示该目标被运行中进程占用（存在打开句柄，或某进程的可执行文件/命令行位于目标之内）时跳过并计入 skipped —— 用于避免删除正在运行的程序（npm _npx、系统更新缓存等）；分类级 \"partial_if_in_use\": true 时，CLEAR 目标只逐项清理未锁定子项，而不是整目标跳过（仅用于缓存/临时目录）。所有路径均以标准环境变量与软件默认位置表达，任何用户/任何电脑均可生效；本机特有的盘符路径（如 D:/Steam、D:/.pnpm-store）仅作为额外候选，目标盘符不存在时自动跳过，不影响其它机器。",
   "manual_notes": "以下为 BleachBit/Dism++ 中的项目，但属于【注册表 / 系统级工具】范畴，本工具只做只读扫描或干脆不处理，绝不删除：1) MUICache——注册表 HKCU\\Software\\Microsoft\\Windows\\Shell\\MUICache（以及 HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache）：v0.9.9 起由 `--registry-scan` 只读报告其中的孤儿缓存，**不删除**；2) 快速运行/最近查询/Shellbags——注册表 RunMRU / TypedPaths / BagMRU：RunMRU 与 TypedPaths 属使用痕迹（本工具不清理注册表，保持只读）；BagMRU/Shellbags 属取证类键，涉及外壳行为，明确不扫；3) 剪贴板——系统剪贴板内容（非文件）；4) 释放磁盘空闲区域——需要覆盖写空白扇区（如 sdelete / cipher /w）；5) 系统还原点——卷影副本（vssadmin delete shadows）；6) 被取代的WinSxS组件——DISM /online /cleanup-image/startcomponentcleanup；7) 以前的Dism++组件——Dism++ 自身残留，通常随其卸载清理；8) 零售演示离线内容 / 损坏的Appx——需按版本判定，建议用 DISM 或系统清理。关于注册表：本工具**只提供只读扫描**（--registry-scan / MCP registry_scan），CLI 与 MCP 均无清理入口 —— 删除注册表项不释放磁盘空间，且误删风险高；要动手请自行用 regedit 核对，并先 `reg export <路径> backup.reg` 备份。",
   "categories": [
@@ -1177,23 +1177,6 @@
         },
         {
           "type": "glob_dirs",
-          "base": "%APPDATA%/JetBrains",
-          "pattern": "*/cache",
-          "action": "clear",
-          "label": "JetBrains IDE 缓存",
-          "skip_if_in_use": true
-        },
-        {
-          "type": "glob_dirs",
-          "base": "%APPDATA%/JetBrains",
-          "pattern": "*/log",
-          "action": "clear",
-          "label": "JetBrains IDE 日志",
-          "deep_only": true,
-          "skip_if_in_use": true
-        },
-        {
-          "type": "glob_dirs",
           "base": "%LOCALAPPDATA%/Microsoft/VisualStudio",
           "pattern": "*/Cache",
           "action": "clear",
@@ -1216,19 +1199,57 @@
           "label": "VS 组件模型缓存",
           "deep_only": true,
           "skip_if_in_use": true
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/pypoetry/Cache",
+          "label": "Poetry 包管理器缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/JetBrains",
+          "pattern": "*/log",
+          "action": "clear",
+          "label": "JetBrains IDE 日志（各产品/版本）",
+          "deep_only": true,
+          "skip_if_in_use": true,
+          "why": "JetBrains 官方将 Windows 日志目录定义为 %LOCALAPPDATA%\\JetBrains\\<product><version>\\log；只清日志子目录，不触及 system 目录中的 Local History。"
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Google",
+          "pattern": "AndroidStudio*/log",
+          "action": "clear",
+          "label": "Android Studio 日志（Stable/Preview）",
+          "deep_only": true,
+          "skip_if_in_use": true,
+          "why": "Android Developers 官方列出 Windows 日志路径 %LOCALAPPDATA%\\Google\\AndroidStudio[Preview]<version>\\log；只匹配日志子目录。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/Unity/cache",
+          "label": "Unity Package Manager 全局缓存（默认位置）",
+          "deep_only": true,
+          "skip_if_in_use": true,
+          "why": "Unity 官方文档记录 Windows 用户默认 UPM 全局缓存为 %LOCALAPPDATA%\\Unity\\cache；UPM_CACHE_ROOT/cacheRoot 可覆盖位置，因此仅作为默认路径候选且需显式选择。"
         }
       ],
-      "note": "pnpm/npm/pip/uv/yarn/Go/cargo/NuGet/Gradle/Maven、IDE 日志、Electron/Docker/Unity 缓存。均可重建但成本高，all_excluded，需显式选择。",
+      "note": "pnpm/npm/pip/uv/yarn/Go/cargo/NuGet/Gradle/Maven/Poetry、IDE 日志、Electron/Docker/Unity 缓存。均可重建但可能需要重新下载依赖或重新构建；all_excluded，需显式选择。Bun 全局缓存未纳入：启用 globalStore 的项目可能通过链接引用该目录，直接删除可能破坏项目依赖。",
       "trust": {
         "confidence": "medium",
         "sources": [
+          "bleachbit",
           "local-observation",
-          "bleachbit"
+          "poetry-docs",
+          "jetbrains-ide-docs",
+          "android-developers",
+          "unity-upm-docs"
         ],
-        "reviewed_at": "2026-12-10",
+        "reviewed_at": "2026-12-12",
         "verification": "static-audit",
         "scope": "Windows 10/11",
-        "rationale": "开发缓存可重建但成本高；all_excluded，避免 --all 隐式清理。"
+        "rationale": "开发缓存可重建但成本较高，分类不随 --all 自动清理。Poetry、JetBrains/Android Studio 日志与 Unity UPM 默认缓存路径有厂商文档依据；JetBrains 只清 log 子目录，避免触及 system 目录内的 Local History。Unity UPM 缓存位置可被配置覆盖，规则只代表默认路径候选。"
       },
       "all_excluded": true
     },
@@ -1554,10 +1575,11 @@
         },
         {
           "type": "clear_dir",
-          "path": "%SYSTEMDRIVE%/ProgramData/DeliveryOptimization",
-          "label": "Windows 传递优化(P2P)缓存",
+          "path": "%WINDIR%/ServiceProfiles/NetworkService/AppData/Local/Microsoft/Windows/DeliveryOptimization/Cache",
+          "label": "Windows 传递优化缓存(NetworkService)",
           "deep_only": true,
-          "skip_if_in_use": true
+          "skip_if_in_use": true,
+          "why": "Microsoft Learn 文档列出的默认 Delivery Optimization Cache 位置；缓存由 Windows 自动维护，手动清理建议使用磁盘清理中的“传递优化文件”。仅管理员深度模式显式选择。"
         },
         {
           "type": "clear_dir",
@@ -1608,18 +1630,19 @@
           "skip_if_in_use": true
         }
       ],
-      "note": "Windows 更新缓存、Prefetch、SystemTemp、chkdsk 残留、更新/组件日志、搜索索引、WinRE 残留、字体/遥测服务缓存；全部需管理员。事件日志已移至 forensic_logs，不再混在系统清理里。",
+      "note": "Windows 更新缓存、Prefetch、SystemTemp、chkdsk 残留、更新/组件日志、搜索索引、Delivery Optimization 缓存、WinRE 残留、字体/遥测服务缓存；全部需管理员。事件日志已移至 forensic_logs，不再混在系统清理里。",
       "trust": {
         "confidence": "medium",
         "sources": [
-          "microsoft-learn",
           "dism-plus-plus",
-          "local-observation"
+          "local-observation",
+          "microsoft-delivery-optimization",
+          "microsoft-learn"
         ],
-        "reviewed_at": "2026-12-10",
+        "reviewed_at": "2026-12-12",
         "verification": "static-audit",
         "scope": "Windows 10/11",
-        "rationale": "系统级缓存/日志路径有官方或上游依据；全部需管理员，事件日志已移出。"
+        "rationale": "系统级缓存/日志路径有官方或上游依据；Delivery Optimization 路径按 Microsoft Learn 的 NetworkService 默认缓存位置修正。全部需管理员，事件日志已移出。"
       }
     },
     {
@@ -3252,29 +3275,39 @@
       ],
       "trust": {
         "confidence": "medium",
-        "sources": ["slack-support", "discord-support", "microsoft-store-support", "onedrive-support", "microsoft-teams-support", "notion-support", "obsidian-support", "signal-support", "local-observation"],
+        "sources": [
+          "slack-support",
+          "discord-support",
+          "microsoft-store-support",
+          "onedrive-support",
+          "microsoft-teams-support",
+          "notion-support",
+          "obsidian-support",
+          "signal-support",
+          "local-observation"
+        ],
         "reviewed_at": "2026-12-10",
         "verification": "static-audit",
         "scope": "Windows 10/11",
         "rationale": "只清 Cache/Code Cache/GPUCache/日志/Service Worker，不碰聊天记录、登录态、云文件、扩展和设置；Store/OneDrive/Slack/Discord/Teams 有官方支持入口，Store TempState 为 UWP 临时目录候选，Notion/Obsidian/Signal 为 Electron 通用目录，未逐版本实机复核。"
       }
-  },
-  {
+    },
+    {
       "key": "app_caches_extra",
       "label": "应用/游戏缓存补充",
       "risk": "moderate",
       "all_excluded": true,
-      "note": "Office/WPS、Adobe/设计软件、钉钉/QQ/网易云/企业微信、EA/Ubisoft/Rockstar/Minecraft/Roblox/Epic/Battle.net/GOG/Riot 日志，以及 Chromium/Edge/Chrome 测试版缓存。只清 Cache/Logs，不碰文档、聊天记录、游戏存档、配置；路径为候选，置信度 low，待 Windows 实机复核。",
+      "note": "Office/WPS、Adobe/设计软件、钉钉/QQ/网易云/企业微信、游戏启动器日志，以及多浏览器测试版缓存。国产通信软件的 AppData Cache 规则均为低置信度本机观察候选；仅精确叶目录、显式选择、占用跳过，不触碰聊天数据/附件/下载/配置。其它新增路径只清 Cache/Logs/Service Worker 等可重建内容，不碰文档、登录态、游戏存档或设置。",
       "trust": {
         "confidence": "low",
         "sources": [
           "local-observation",
           "bleachbit"
         ],
-        "reviewed_at": "2026-12-10",
+        "reviewed_at": "2026-12-12",
         "verification": "static-audit",
         "scope": "Windows 10/11",
-        "rationale": "这些应用缓存可重建，但版本路径差异大；统一 all_excluded，仅显式选择；路径先按安装目录候选登记，未冒充实机验证。"
+        "rationale": "路径来源混合厂商文档与历史 Windows 本机观察；腾讯系和国产影音类 AppData 路径并非厂商承诺的跨版本标准，维持 low confidence、moderate、all_excluded。仅允许精确 Cache/Logs 叶目录目标、显式选择和占用跳过；不据此推断整个产品目录均可清理。Windows 10/11 多版本实机复核仍待完成。"
       },
       "targets": [
         {
@@ -3377,49 +3410,57 @@
           "type": "clear_dir",
           "path": "%LOCALAPPDATA%/DingTalk/cache",
           "label": "钉钉本地缓存",
-          "skip_if_in_use": true
+          "skip_if_in_use": true,
+          "why": "低置信度 Windows 本机观察候选，不是厂商保证的跨版本路径；只清该 Cache 叶目录。分类为 moderate + all_excluded，且占用时跳过。严禁扩展到 DingTalk 父目录、钉盘、离线文档、聊天附件或下载目录。"
         },
         {
           "type": "clear_dir",
           "path": "%APPDATA%/DingTalk/cache",
           "label": "钉钉 Roaming 缓存",
-          "skip_if_in_use": true
+          "skip_if_in_use": true,
+          "why": "低置信度 Windows 本机观察候选，不是厂商保证的跨版本路径；只清该 Cache 叶目录。分类为 moderate + all_excluded，且占用时跳过。严禁扩展到 DingTalk 父目录、钉盘、离线文档、聊天附件或下载目录。"
         },
         {
           "type": "clear_dir",
           "path": "%LOCALAPPDATA%/Tencent/QQ/Cache",
           "label": "QQ 本地缓存",
-          "skip_if_in_use": true
+          "skip_if_in_use": true,
+          "why": "低置信度 Windows 本机观察候选，不是厂商保证的跨版本路径；只清该 Cache 叶目录。分类为 moderate + all_excluded，且占用时跳过。Documents\\Tencent Files、FileRecv、GroupFiles、消息数据库和用户接收文件均不属于此规则。"
         },
         {
           "type": "clear_dir",
           "path": "%APPDATA%/Tencent/QQ/Cache",
           "label": "QQ Roaming 缓存",
-          "skip_if_in_use": true
+          "skip_if_in_use": true,
+          "why": "低置信度 Windows 本机观察候选，不是厂商保证的跨版本路径；只清该 Cache 叶目录。分类为 moderate + all_excluded，且占用时跳过。Documents\\Tencent Files、FileRecv、GroupFiles、消息数据库和用户接收文件均不属于此规则。"
         },
         {
           "type": "clear_dir",
           "path": "%LOCALAPPDATA%/NetEase/CloudMusic/Cache",
           "label": "网易云音乐缓存",
-          "skip_if_in_use": true
+          "skip_if_in_use": true,
+          "why": "低置信度 Windows 本机观察候选；仅限 Cache 或 Logs 叶目录，分类为 moderate + all_excluded，且占用时跳过。不得扩展到下载歌曲、MV、Song/Download 目录、账号数据或用户导入媒体。"
         },
         {
           "type": "clear_dir",
           "path": "%LOCALAPPDATA%/NetEase/CloudMusic/Logs",
           "label": "网易云音乐日志",
-          "skip_if_in_use": true
+          "skip_if_in_use": true,
+          "why": "低置信度 Windows 本机观察候选；仅限 Cache 或 Logs 叶目录，分类为 moderate + all_excluded，且占用时跳过。不得扩展到下载歌曲、MV、Song/Download 目录、账号数据或用户导入媒体。"
         },
         {
           "type": "clear_dir",
           "path": "%APPDATA%/Tencent/WXWork/Cache",
           "label": "企业微信缓存",
-          "skip_if_in_use": true
+          "skip_if_in_use": true,
+          "why": "低置信度 Windows 本机观察候选；仅限 Cache 叶目录，分类为 moderate + all_excluded，且占用时跳过。不得扩展到 WXWork/Global 父目录、聊天附件、客户资料、离线文档或用户自定义文件存储根目录。"
         },
         {
           "type": "clear_dir",
           "path": "%LOCALAPPDATA%/Tencent/WXWork/Cache",
           "label": "企业微信本地缓存",
-          "skip_if_in_use": true
+          "skip_if_in_use": true,
+          "why": "低置信度 Windows 本机观察候选；仅限 Cache 叶目录，分类为 moderate + all_excluded，且占用时跳过。不得扩展到 WXWork/Global 父目录、聊天附件、客户资料、离线文档或用户自定义文件存储根目录。"
         },
         {
           "type": "clear_dir",
@@ -3543,6 +3584,174 @@
           "pattern": "*/Cache",
           "action": "clear",
           "label": "Chrome Canary 缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Microsoft/Edge Beta/User Data",
+          "pattern": "*/Code Cache",
+          "action": "clear",
+          "label": "Edge Beta 代码缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Microsoft/Edge Beta/User Data",
+          "pattern": "*/GPUCache",
+          "action": "clear",
+          "label": "Edge Beta GPU 缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Microsoft/Edge Dev/User Data",
+          "pattern": "*/Code Cache",
+          "action": "clear",
+          "label": "Edge Dev 代码缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Microsoft/Edge Dev/User Data",
+          "pattern": "*/GPUCache",
+          "action": "clear",
+          "label": "Edge Dev GPU 缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Microsoft/Edge SxS/User Data",
+          "pattern": "*/Code Cache",
+          "action": "clear",
+          "label": "Edge Canary 代码缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Microsoft/Edge SxS/User Data",
+          "pattern": "*/GPUCache",
+          "action": "clear",
+          "label": "Edge Canary GPU 缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Google/Chrome Beta/User Data",
+          "pattern": "*/Code Cache",
+          "action": "clear",
+          "label": "Chrome Beta 代码缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Google/Chrome Beta/User Data",
+          "pattern": "*/GPUCache",
+          "action": "clear",
+          "label": "Chrome Beta GPU 缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Google/Chrome Dev/User Data",
+          "pattern": "*/Code Cache",
+          "action": "clear",
+          "label": "Chrome Dev 代码缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Google/Chrome Dev/User Data",
+          "pattern": "*/GPUCache",
+          "action": "clear",
+          "label": "Chrome Dev GPU 缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Google/Chrome SxS/User Data",
+          "pattern": "*/Code Cache",
+          "action": "clear",
+          "label": "Chrome Canary 代码缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Google/Chrome SxS/User Data",
+          "pattern": "*/GPUCache",
+          "action": "clear",
+          "label": "Chrome Canary GPU 缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/BraveSoftware/Brave-Browser/User Data",
+          "pattern": "*/Code Cache",
+          "action": "clear",
+          "label": "Brave 代码缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/BraveSoftware/Brave-Browser/User Data",
+          "pattern": "*/Service Worker/CacheStorage",
+          "action": "clear",
+          "label": "Brave Service Worker 缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Vivaldi/User Data",
+          "pattern": "*/Code Cache",
+          "action": "clear",
+          "label": "Vivaldi 代码缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Vivaldi/User Data",
+          "pattern": "*/Service Worker/CacheStorage",
+          "action": "clear",
+          "label": "Vivaldi Service Worker 缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Opera Software/Opera Stable",
+          "pattern": "**/Code Cache",
+          "action": "clear",
+          "label": "Opera 代码缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Opera Software/Opera Stable",
+          "pattern": "**/Service Worker/CacheStorage",
+          "action": "clear",
+          "label": "Opera Service Worker 缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Mozilla/Firefox/Profiles",
+          "pattern": "*/startupCache",
+          "action": "clear",
+          "label": "Firefox 启动缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Mozilla/Firefox/Profiles",
+          "pattern": "*/shaderCache",
+          "action": "clear",
+          "label": "Firefox 着色器缓存",
+          "skip_if_in_use": true
+        },
+        {
+          "type": "glob_dirs",
+          "base": "%LOCALAPPDATA%/Mozilla/Firefox/Profiles",
+          "pattern": "*/thumbnails",
+          "action": "clear",
+          "label": "Firefox 缩略图缓存",
           "skip_if_in_use": true
         }
       ]
@@ -3680,6 +3889,46 @@
       "url": "https://learn.microsoft.com/iis/",
       "kind": "vendor-doc",
       "note": "IIS 日志目录与站点日志配置的官方入口。"
+    },
+    "poetry-docs": {
+      "kind": "vendor-doc",
+      "name": "Poetry 官方文档：缓存目录",
+      "url": "https://python-poetry.org/docs/configuration/"
+    },
+    "microsoft-delivery-optimization": {
+      "kind": "vendor-doc",
+      "name": "Microsoft Learn：Delivery Optimization 缓存位置与清理",
+      "url": "https://learn.microsoft.com/en-us/windows/deployment/do/delivery-optimization-workflow"
+    },
+    "jetbrains-ide-docs": {
+      "kind": "vendor-doc",
+      "name": "JetBrains IDE directories documentation",
+      "url": "https://www.jetbrains.com/help/idea/directories-used-by-the-ide-to-store-settings-caches-plugins-and-logs.html",
+      "note": "Windows 配置目录位于 %APPDATA%，system/log 目录位于 %LOCALAPPDATA%；system directory 包含 Local History，因此规则只匹配 log 子目录。"
+    },
+    "android-developers": {
+      "kind": "vendor-doc",
+      "name": "Android Developers：Troubleshoot Android Studio",
+      "url": "https://developer.android.com/studio/troubleshoot",
+      "note": "列出 Windows Android Studio system 与 log 目录；规则仅匹配版本化目录下的 log 子目录。"
+    },
+    "unity-upm-docs": {
+      "kind": "vendor-doc",
+      "name": "Unity Manual：Global Cache",
+      "url": "https://docs.unity.cn/Documentation/Manual/upm-cache.html",
+      "note": "记录 Windows 用户默认 UPM 全局缓存 %LOCALAPPDATA%\\Unity\\cache，并说明缓存根目录可自定义。"
+    },
+    "feishu-support": {
+      "kind": "vendor-doc",
+      "name": "飞书帮助中心：清理缓存和系统重置常见问题",
+      "url": "https://www.feishu.cn/hc/zh-CN/articles/399507903065-%E6%B8%85%E7%90%86%E7%BC%93%E5%AD%98%E5%92%8C%E7%B3%BB%E7%BB%9F%E9%87%8D%E7%BD%AE%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98",
+      "note": "官方建议在客户端设置中清理缓存；重置设置会清除本地数据（如消息草稿），因此不将整个 LarkShell 数据目录作为自动清理目标。"
+    },
+    "wps-support": {
+      "kind": "vendor-doc",
+      "name": "WPS 服务中心：云文档缓存清理与位置管理",
+      "url": "https://help.wps.cn/c/wps-cloud-service-cjwt/2115623795314360321?entry=category&from=wps-cloud-service-cjwt",
+      "note": "WPS 云文档缓存通过客户端存储管理/释放空间操作清理，且缓存位置可更改；不假定固定路径，不直接删除账号缓存或云文档目录。"
     }
   }
 }

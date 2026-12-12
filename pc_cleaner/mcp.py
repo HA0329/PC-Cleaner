@@ -11,13 +11,14 @@
    （``delete`` / ``undo`` 不会出现在 ``tools/list`` 里，被直接调用也会被拒绝）。
 2. **两阶段确认**：``preview_delete`` 只返回清单 + ``confirm_token``（默认 10 分钟有效），
    真正执行必须再用 ``delete(confirm_token)``。Agent 无法"一步删掉"。
-3. **清单漂移检测（防 TOCTOU）**：``delete`` 会**重新扫描并比对清单哈希**；
-   自预览以来目标发生了变化就拒绝执行并返回 ``status="needs_repreview"``。
+3. **清单漂移检测（防 TOCTOU）**：``delete`` 会重新扫描；目标类型、动作、
+   分类或安全策略变化时拒绝执行，目标新增/体积增长仍按阈值策略处理，返回
+   ``status="needs_repreview"``。
 4. **危险操作二次授权**：清单包含高风险分类 / 永久删除时，
    ``delete`` 必须显式带 ``acknowledge_danger=true``（token 只保证"这是你预览过的那批"，
    不代替"你同意承担风险"）。
 5. **stdout 只承载协议**：所有人类可读输出走 stderr；本模块**绝不**调用 ``ui._echo``。
-6. **token 一次性**：用过即失效，且绑定清单内容哈希。
+6. **token 一次性**：用过即失效，并在进程内关联预览时冻结的清单及其摘要。
 7. **遵守本机配置**（v0.9.10）：``enabled_categories`` 里被用户关掉的分类，
    Agent 既不能预览也不能删除（此前会绕过该配置）。
 8. **如实上报**（v0.9.10）：``undo`` 在"一条都没恢复"时返回
@@ -45,6 +46,7 @@ from .engine import CleanMode, delete_targets, restore_paths
 from .history import (
     append_session,
     load_history,
+    make_deletion_audit_callback,
     make_session,
     record_deletion_audit,
 )
@@ -201,12 +203,33 @@ def _apply_filters(
     return out
 
 
+def _target_authorization_signature(target: Target) -> tuple[Any, ...]:
+    """返回目标中会影响删除语义或安全策略的字段。
+
+    大小单独按既有漂移阈值处理；其余字段一旦变化，就不能沿用旧确认。
+    """
+    return (
+        target.kind.value,
+        target.action.value,
+        str(target.category).lower(),
+        str(target.risk).lower(),
+        bool(target.skip_if_in_use),
+        bool(target.partial_if_in_use),
+        target.default_selected,
+    )
+
+
 def _digest(mode: str, categories: Iterable[str], deep: bool, targets: Iterable[Target]) -> str:
-    """清单指纹：路径 + 体积 + 动作 + 模式 + 分类（大小写不敏感）。"""
+    """清单指纹：模式、分类、路径、大小及目标授权语义。"""
     parts = [f"mode={mode}", f"deep={int(bool(deep))}"]
     parts.extend(f"cat={c.lower()}" for c in sorted(str(c).lower() for c in categories))
     parts.extend(
-        f"{t.action.value}|{t.size}|{str(t.path).lower()}"
+        "|".join(
+            str(value)
+            for value in (
+                str(t.path).lower(), str(t.size), *_target_authorization_signature(t)
+            )
+        )
         for t in sorted(targets, key=lambda x: str(x.path).lower())
     )
     return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
@@ -409,20 +432,26 @@ def _tool_delete(args: dict[str, Any], allow_delete: bool) -> dict[str, Any]:
             + "；".join(manifest.dangerous)
         )
 
-    # 漂移检测（防 TOCTOU，v0.9.4 语义 + v0.9.28 收紧）：
-    # - 清单里的目标**消失**了 → 容忍（它只是不存在了，不会再被删）；
-    # - 出现了**用户没预览过的新目标**，且其体积超过 max(1MB, 5% 清单总量)
-    #   → 拒绝执行并要求重新预览；
-    # - 已有目标体积**缩小** → 容忍（删除按最新体积统计）；
-    # - 已有目标体积**增长**合计超过同一阈值 → 拒绝执行（v0.9.28：此前任何
-    #   体积变化都容忍，预览后暴涨的文件仍会被删，与"预览-确认"契约不符）；
-    # - **永远只删清单里已预览过的路径**，新目标一律不碰。
+    # 漂移检测（防 TOCTOU）：
+    # - 目标消失：容忍，不再执行；
+    # - 新目标：不执行；超过体积阈值则要求重新预览；
+    # - 大小缩小：容忍；大小增长超过阈值：要求重新预览；
+    # - 目标类型、动作、分类或安全策略变化：无论大小均拒绝执行；
+    # - 执行对象仍限定为预览时已授权的路径。
     _results, fresh_targets = _rescan(manifest)
+    fresh_dangerous = dangerous_reasons(_results, manifest.mode, [])
+    category_risk_changed = fresh_dangerous != manifest.dangerous
     before = {str(t.path).lower(): t for t in manifest.targets}
     after = {str(t.path).lower(): t for t in fresh_targets}
     missing = sorted(set(before) - set(after))
     added = [after[p] for p in set(after) - set(before)]
     added_bytes = sum(t.size for t in added)
+    changed = [
+        (p, before[p], after[p])
+        for p in sorted(set(before) & set(after))
+        if _target_authorization_signature(before[p])
+        != _target_authorization_signature(after[p])
+    ]
     grown = [
         (p, before[p].size, after[p].size)
         for p in sorted(set(before) & set(after))
@@ -430,9 +459,13 @@ def _tool_delete(args: dict[str, Any], allow_delete: bool) -> dict[str, Any]:
     ]
     growth_bytes = sum(new - old for _, old, new in grown)
     threshold = max(1024 * 1024, int(manifest.total_bytes * 0.05))
-    if added_bytes > threshold or growth_bytes > threshold:
+    if changed or category_risk_changed or added_bytes > threshold or growth_bytes > threshold:
         _MANIFESTS.pop(token, None)
         causes = []
+        if changed:
+            causes.append("已有目标的类型、动作、分类或安全属性发生变化")
+        if category_risk_changed:
+            causes.append("清理分类的风险等级发生变化")
         if added_bytes > threshold:
             causes.append("出现了未预览过的新目标")
         if growth_bytes > threshold:
@@ -453,6 +486,25 @@ def _tool_delete(args: dict[str, Any], allow_delete: bool) -> dict[str, Any]:
                 for p, old, new in grown[:50]
             ],
             "grown_targets_bytes": growth_bytes,
+            "category_risk_changed": category_risk_changed,
+            "changed_targets": [
+                {
+                    "path": p,
+                    "before": {
+                        "kind": old.kind.value,
+                        "action": old.action.value,
+                        "category": old.category,
+                        "risk": old.risk,
+                    },
+                    "now": {
+                        "kind": new.kind.value,
+                        "action": new.action.value,
+                        "category": new.category,
+                        "risk": new.risk,
+                    },
+                }
+                for p, old, new in changed[:50]
+            ],
             "target_count_before": len(manifest.targets),
             "target_count_now": len(fresh_targets),
         }
@@ -468,24 +520,13 @@ def _tool_delete(args: dict[str, Any], allow_delete: bool) -> dict[str, Any]:
     cfg = load_config()
     enable_history = bool(cfg.get("enable_history", True))
 
-    # v0.9.28：与 menu._run_clean_flow 同一口径——历史只记录**实际删除/回收
-    # 成功**的目标（audit 回调里 mode 为 recycle/permanent 才算成功执行），
-    # 不再把全部计划目标写进会话（失败/占用/消失的目标从未被删，记进去会让
-    # undo 对从未删除的文件报"回收站无记录"）。
-    processed: list[dict[str, Any]] = []
-    action_by_path = {str(t.path): t.action.value for t in to_delete}
-
-    def _audit(path, size, mode_name, freed=0) -> None:
-        if mode_name in ("recycle", "permanent"):
-            processed.append(
-                {
-                    "path": str(path),
-                    "size": size,
-                    "action": action_by_path.get(str(path), "delete"),
-                }
-            )
-        if enable_history:
-            record_deletion_audit(path, size, mode_name, freed)
+    # 与交互菜单/CLI 共用同一回调：完整审计每个最终状态，undo 清单只收录
+    # 实际产生删除效果的目标（包含部分成功的 CLEAR 目录）。
+    _audit, processed = make_deletion_audit_callback(
+        to_delete,
+        enable_history=enable_history,
+        record_fn=record_deletion_audit,
+    )
 
     res = delete_targets(
         to_delete,
@@ -501,6 +542,10 @@ def _tool_delete(args: dict[str, Any], allow_delete: bool) -> dict[str, Any]:
                     deleted=res["deleted"],
                     failed=res["failed"],
                     freed=res["freed"],
+                    recycled=res.get("recycled", 0),
+                    skipped=res.get("skipped", 0),
+                    skipped_in_use=res.get("skipped_in_use", 0),
+                    vanished=res.get("vanished", 0),
                     categories=list(manifest.categories),
                     targets=processed,
                     note="mcp",
@@ -508,10 +553,11 @@ def _tool_delete(args: dict[str, Any], allow_delete: bool) -> dict[str, Any]:
             )
         except Exception as exc:  # noqa: BLE001 历史落盘失败不应影响删除结果上报
             print(f"[pc-cleaner mcp] 历史落盘失败: {exc!r}", file=sys.stderr)
+    partial = bool(res.get("failed", 0) or res.get("skipped", 0))
     return {
-        "ok": res["failed"] == 0,
+        "ok": not partial,
         "schema_version": SCHEMA_VERSION,
-        "status": "deleted" if res["failed"] == 0 else "partial",
+        "status": "partial" if partial else "deleted",
         "mode": manifest.mode,
         "manifest_digest": manifest.digest,
         "history_recorded": bool(enable_history and to_delete),

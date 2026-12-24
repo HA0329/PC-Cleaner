@@ -33,6 +33,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import secrets
 import time
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
@@ -139,6 +140,22 @@ def append_session(session: dict[str, Any]) -> None:
         save_history(sessions)
 
 
+def update_session(session_id: str, **fields: Any) -> bool:
+    """按 session_id 更新一条历史会话的字段并落盘（v0.10.1）。
+
+    用于网页版撤销成功后标记 ``undone_at`` / ``undone_count``，避免同一会话
+    在历史里仍显示「撤销此清理」、被再次点击。找不到返回 False。
+    """
+    with _history_lock():
+        sessions = load_history()
+        for session in sessions:
+            if str(session.get("session_id", "")) == str(session_id):
+                session.update(fields)
+                save_history(sessions)
+                return True
+    return False
+
+
 def record_deletion_audit(
     path: Path, size: int, mode: str, freed: int = 0
 ) -> None:
@@ -236,8 +253,13 @@ def _rotate_audit_if_needed(p: Path) -> None:
 
 
 def _new_session_id() -> str:
-    """生成会话 id（时间 + pid，足够唯一且可读）。"""
-    return f"{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}"
+    """生成会话 id（时间 + pid + 短随机后缀，同进程同一秒多次清理也不会撞车）。
+
+    v0.10.1：此前只用"秒级时间 + pid"。网页版清理在线程里异步完成，快速连续
+    两次清理（例如一次普通清理 + 一次清空回收站）可能在同一秒落盘，session_id
+    完全相同 → 按 id 撤销时永远命中旧会话。
+    """
+    return f"{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}-{secrets.token_hex(8)}"
 
 
 def make_session(

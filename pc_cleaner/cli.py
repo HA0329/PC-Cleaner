@@ -226,6 +226,16 @@ def _build_parser() -> argparse.ArgumentParser:
     mgmt_group.add_argument("--admin", action="store_true",
                            help="以管理员身份重新启动（UAC 提权）")
 
+    # 网页版（v0.10.0）
+    web_group = p.add_argument_group("网页版（本地 Web 控制台）")
+    web_group.add_argument("--web", action="store_true",
+                           help="启动本地网页版控制台并自动打开默认浏览器"
+                                "（仅监听 127.0.0.1，访问令牌随本次启动生成）")
+    web_group.add_argument("--web-port", type=int, default=8765, metavar="PORT",
+                           help="网页版端口（默认 8765；被占用时自动顺延到空闲端口，0=自动分配）")
+    web_group.add_argument("--no-browser", action="store_true",
+                           help="配合 --web：不自动打开浏览器，只在终端显示访问地址")
+
     # 配置
     cfg_group = p.add_argument_group("配置")
     cfg_group.add_argument("--export-config", metavar="PATH", help="导出配置到 JSON 文件")
@@ -258,6 +268,29 @@ def _resolve_mode(args, cfg: dict[str, Any]) -> CleanMode:
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
+
+    # v0.10.0：本地网页版控制台。必须在自动 JSON 切换之前处理；
+    # 只监听 127.0.0.1，启动后自动打开默认浏览器（--no-browser 可关闭）。
+    if getattr(args, "web", False):
+        # v0.10.1：明确处理与 --web 冲突的“其它模式”参数，不再静默忽略。
+        if args.version:
+            _echo(f"pc-junk-cleaner {__version__}")
+            return 0
+        if getattr(args, "mcp", False):
+            parser.error("--web 不能与 --mcp 同时使用")
+        if args.json:
+            parser.error("--web 不能与 --json 同时使用（网页版输出人类可读横幅）")
+        # v0.10.1：`--web --admin` 未提权时先走 UAC 提权重启，再以管理员身份启动
+        # 网页版（此前 --web 分支在 --admin 处理之前就返回了，--admin 被静默忽略）。
+        if getattr(args, "admin", False) and not is_admin():
+            return _relaunch_as_admin(argv if argv is not None else sys.argv[1:])
+        from .web.server import serve_web
+
+        return serve_web(
+            port=int(args.web_port if getattr(args, "web_port", None) is not None else 8765),
+            open_browser=not bool(getattr(args, "no_browser", False)),
+            deep=bool(args.deep),
+        )
 
     # v0.9.4：MCP 服务端（stdio JSON-RPC）。必须在自动 JSON 切换之前处理，
     # 且 stdout 只承载协议——因此这里不做任何 _echo。

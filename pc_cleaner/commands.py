@@ -111,6 +111,10 @@ def _cmd_undo_last() -> int:
     if last.get("mode") != CleanMode.RECYCLE.value:
         _echo(yellow("最近一次清理不是「进回收站」模式，无法恢复（永久删除不可撤销）。"))
         return 1
+    # v0.10.1：同时清空了回收站的会话，刚移入的目标已被销毁、无法恢复
+    if "recycle_bin" in (last.get("categories") or []):
+        _echo(yellow("最近一次清理同时清空了回收站，已移入的内容无法恢复。"))
+        return 1
     if not targets:
         _echo(yellow("最近一次会话没有可恢复的文件目标。"))
         return 0
@@ -532,12 +536,15 @@ def _cmd_validate_rules(audit_local: bool = False) -> int:
 # ---------------------------------------------------------------------------
 def _cmd_export_scan(results, path: str) -> int:
     """将扫描结果导出为 JSON 文件。"""
-    data = {
+    categories: list[dict[str, Any]] = []
+    total_size_bytes = sum(r.liberatable for r in results)
+    total_targets = sum(len(r.targets) for r in results)
+    data: dict[str, Any] = {
         "version": __version__,
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "total_size_bytes": sum(r.liberatable for r in results),
-        "total_targets": sum(len(r.targets) for r in results),
-        "categories": []
+        "total_size_bytes": total_size_bytes,
+        "total_targets": total_targets,
+        "categories": categories,
     }
     for r in results:
         cat_data = {
@@ -564,7 +571,7 @@ def _cmd_export_scan(results, path: str) -> int:
                 for t in r.targets
             ]
         }
-        data["categories"].append(cat_data)
+        categories.append(cat_data)
 
     try:
         Path(path).write_text(
@@ -574,7 +581,7 @@ def _cmd_export_scan(results, path: str) -> int:
         _echo(red(f"导出扫描结果失败: {exc}"))
         return 1
     _echo(green(f"扫描结果已导出到: {path}"))
-    _echo(f"  共 {data['total_targets']} 个目标, 可释放 {green(format_size(data['total_size_bytes']))}")
+    _echo(f"  共 {total_targets} 个目标, 可释放 {green(format_size(total_size_bytes))}")
     return 0
 
 

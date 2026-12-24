@@ -1,15 +1,17 @@
 # 🧹 PC Junk Cleaner
 
 > **Windows-only** 的个人电脑安全垃圾清理工具：先扫描、再确认，默认进回收站，可撤销。
-> 当前版本 **0.9.29**（版本记录见 [CHANGELOG.md](CHANGELOG.md)）；内置 **40 个分类、413 条内置规则**
+> 当前版本 **0.11.0**（版本记录见 [CHANGELOG.md](CHANGELOG.md)）；内置 **40 个分类、413 条内置规则**
 > （40 分类 413 目标），其中 37 条深度规则。
 
 ```powershell
+python -m pc_cleaner --web       # 网页版：本地控制台，自动打开浏览器（v0.10.0 新增）
 python -m pc_cleaner --list      # 只扫描，不删任何东西
 python -m pc_cleaner             # 交互式菜单
 ```
 
-第一次使用：双击 `pc_cleaner.bat` → 输入 `p`（一键推荐）→ 核对分类和合计 → 确认。
+第一次使用（命令行）：双击 `pc_cleaner.bat` → 输入 `p`（一键推荐）→ 核对分类和合计 → 确认。
+网页版：双击 `pc_cleaner_web.bat` 或运行 `python -m pc_cleaner --web`。
 推荐流程只清可重建的缓存/临时文件，不碰个人文件、聊天记录和登录数据。
 
 ---
@@ -29,6 +31,36 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 ```
 
 便携运行：设置 `PC_CLEANER_HOME` 可把配置/历史/审计放到其它目录，不写用户目录。
+
+---
+
+## 🌐 网页版（本地 Web 控制台 · v0.11.0 Aurora Glass 界面）
+
+```powershell
+python -m pc_cleaner --web               # 启动本地网页版并自动打开默认浏览器
+python -m pc_cleaner --web --no-browser  # 不自动打开浏览器，只在终端显示访问地址
+python -m pc_cleaner --web --web-port 9000   # 指定端口（默认 8765，被占用自动顺延）
+python -m pc_cleaner --web --admin           # 未提权时先 UAC 提权，再以管理员身份启动网页版
+```
+
+或直接双击根目录的 **`pc_cleaner_web.bat`**。
+
+- 仅监听 `127.0.0.1`；每次启动生成一次性访问令牌（终端里打印带 `?token=` 的地址），打开后跳转到 `/#token=…`，
+  同源 JS 把令牌存入 `sessionStorage` 并立即清掉地址栏 fragment，之后所有 API 走 `X-PC-Token` 请求头
+  （**不下发 Cookie**：Cookie 不按端口隔离，会被同机其它本地 Web 服务收到）；重启服务后旧地址失效。
+- 界面：自动扫描 + 分组卡片、一键推荐、逐项目标勾选、搜索/筛选/排序、风险开关（默认隐藏高风险）、
+  预览确认弹窗（移入回收站 / 永久删除）、实时清理进度、结果统计、清理历史与一键撤销、清空回收站。
+- 外观：**Aurora Glass** 视觉——极光漫射背景、悬浮玻璃顶栏/操作坞、环形仪表（扫描进度 → 推荐占比 → 已选占比）、
+  按分组着色的图标、现代复选框/开关/弹窗；浅色 / 深色双主题右上角一键切换（`theme.js` 在首帧前读入
+  `localStorage` 或跟随系统，避免闪烁）；`Ctrl+K` 聚焦搜索、`Esc` 退出搜索；320px 起响应式无横向滚动。
+- 安全：与 CLI / MCP 共用同一套 `dangerous_reasons` 闸门与 `delete_targets` 引擎；高风险分类 / 永久删除 /
+  清空回收站必须在弹窗里输入「确认清理」；预览令牌一次性、300 秒有效；POST 需 `X-PC-CSRF: 1` 且校验 Host/Origin；
+  页面无外链资源、无内联脚本（CSP `default-src 'self'`）。
+- 完整设计（启动方式、交互流程、视觉规范、HTTP API 契约、已知边界）见 [docs/web-ui.md](docs/web-ui.md)。
+
+![网页版界面](docs/screenshots/web-home.png)
+
+![网页版深色主题](docs/screenshots/web-dark-home.png)
 
 ---
 
@@ -215,9 +247,10 @@ python -m pc_cleaner --mcp --mcp-allow-delete    # 额外暴露 delete/undo
 ## 🗃 项目结构
 
 ```
-pc_cleaner/   # cli、menu、scanner、engine、rules、lnk、registry、health、mcp、history...
-docs/         # json-contract.md、mcp.md、changelog-archive.md
-tests/                     # 598 个单元测试
+pc_cleaner/        # cli、menu、scanner、engine、rules、lnk、registry、health、mcp、history...
+pc_cleaner/web/    # 网页版：server.py + static/{index.html,app.css,app.js,theme.js,favicon.svg}
+docs/              # json-contract.md、mcp.md、web-ui.md、changelog-archive.md
+tests/                     # 700 个单元测试
 ```
 
 ---
@@ -228,7 +261,7 @@ tests/                     # 598 个单元测试
 pip install -e ".[dev]"
 python -m ruff check pc_cleaner tests   # 未使用导入 / 导入顺序 / 常见 bug
 python -m mypy                         # win32 平台，含未注解函数
-pytest        # 598 passed；Windows 专属用例需在 Windows 环境执行
+pytest        # 700 passed；Windows 专属用例需在 Windows 环境执行
 pytest --cov=pc_cleaner --cov-report=term-missing   # 覆盖率（Windows CI 会上传 coverage.xml）
 ```
 

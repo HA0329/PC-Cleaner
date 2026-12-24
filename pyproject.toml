@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pc-junk-cleaner"
-version = "0.9.29"
+version = "0.11.0"
 description = "为个人电脑定制的安全垃圾清理工具 (Windows 优先)"
 readme = "README.md"
 license = { text = "MIT" }
@@ -50,6 +50,8 @@ include = ["pc_cleaner*"]
 
 [tool.setuptools.package-data]
 pc_cleaner = ["rules.json", "locales/*.json"]
+# v0.11.0：本地网页版静态资源（index.html / app.css / app.js / theme.js / favicon.svg）
+"pc_cleaner.web" = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

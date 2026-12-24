@@ -606,6 +606,14 @@ def _tool_undo(args: dict[str, Any], allow_delete: bool) -> dict[str, Any]:
             "error": "该会话不是「进回收站」模式，无法恢复",
             "mode": session.get("mode"),
         }
+    # v0.10.1：同时清空了回收站的会话，已移入的目标已被销毁、无法恢复
+    if "recycle_bin" in (session.get("categories") or []):
+        return {
+            "ok": False,
+            "schema_version": SCHEMA_VERSION,
+            "error": "该会话同时清空了回收站，已移入的内容无法恢复",
+            "mode": session.get("mode"),
+        }
     paths = [str(t.get("path")) for t in (session.get("targets") or []) if t.get("path")]
     if args.get("dry_run"):
         return {

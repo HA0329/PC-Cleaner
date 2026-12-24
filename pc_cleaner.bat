@@ -17,12 +17,12 @@ echo.
 rem v0.9.3: force UTF-8 so Chinese/emoji do not crash on a cp936 console
 set "PYTHONUTF8=1"
 
-rem --- locate a Python 3.12+ interpreter ---
-rem v0.9.3: prefer "py -3" (the Microsoft Store python stub breaks the version check)
+rem --- locate a usable Python 3.12+ interpreter ---
+rem v0.11.0: prefer "py -3" but verify it really is Python 3.12+; otherwise fall back to python
 set "PY="
-where py >nul 2>nul && set "PY=py -3"
+where py >nul 2>nul && py -3 -c "import sys; sys.exit(0 if sys.version_info.major*100+sys.version_info.minor>=312 else 1)" >nul 2>nul && set "PY=py -3"
 if not defined PY (
-  where python >nul 2>nul && set "PY=python"
+  where python >nul 2>nul && python -c "import sys; sys.exit(0 if sys.version_info.major*100+sys.version_info.minor>=312 else 1)" >nul 2>nul && set "PY=python"
 )
 if not defined PY (
   echo [ERROR] Python not found. Install Python 3.12+ first.

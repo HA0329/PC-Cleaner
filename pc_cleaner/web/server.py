@@ -1,4 +1,4 @@
-"""PC Cleaner 本地网页版服务器（v0.11.0）。
+"""PC Cleaner 本地网页版服务器（v0.12.1）。
 
 零第三方依赖（仅标准库），**只监听回环地址 127.0.0.1**。启动方式::
 
@@ -31,8 +31,10 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import secrets
+import shutil
 import sys
 import threading
 import time
@@ -667,6 +669,32 @@ def _humanize_danger_reasons(reasons: list[str], labels: dict[str, str]) -> list
     return out
 
 
+def _disk_usage_snapshot() -> dict[str, Any] | None:
+    """系统盘容量快照（只读）。统计失败返回 None，不阻断页面。"""
+    try:
+        # “系统盘”= Windows 的 %SystemDrive%（通常是 C:），而不是当前工作目录所在盘。
+        if os.name == "nt":
+            root = os.environ.get("SystemDrive", "C:").rstrip("\\/") + os.sep
+        else:
+            root = os.sep
+        usage = shutil.disk_usage(root)
+    except Exception:  # noqa: BLE001
+        return None
+    total = int(usage.total)
+    used = int(usage.used)
+    free = int(usage.free)
+    return {
+        "drive": os.path.splitdrive(root)[0] if os.name == "nt" else "",
+        "total_bytes": total,
+        "used_bytes": used,
+        "free_bytes": free,
+        "total": format_size(total),
+        "used": format_size(used),
+        "free": format_size(free),
+        "percent_used": round(used / total * 100, 1) if total else 0.0,
+    }
+
+
 def _build_state(state: WebState) -> dict[str, Any]:
     from ..config import load_config, resolve_workers
     from ..engine import recycle_available
@@ -704,6 +732,7 @@ def _build_state(state: WebState) -> dict[str, Any]:
         "group_labels": dict(GROUP_LABELS),
         "group_order": list(GROUP_LABELS.keys()),
         "recycle_bin": {"size_bytes": int(bin_size), "size": format_size(bin_size)},
+        "disk": _disk_usage_snapshot(),
         "preview_ttl_seconds": PREVIEW_TTL_SECONDS,
         "acknowledge_text": ACKNOWLEDGE_TEXT,
     }

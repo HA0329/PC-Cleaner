@@ -1,8 +1,8 @@
 # 🧹 PC Junk Cleaner
 
 > **Windows-only** 的个人电脑安全垃圾清理工具：先扫描、再确认，默认进回收站，可撤销。
-> 当前版本 **0.11.0**（版本记录见 [CHANGELOG.md](CHANGELOG.md)）；内置 **40 个分类、413 条内置规则**
-> （40 分类 413 目标），其中 37 条深度规则。
+> 当前版本 **0.12.1**（版本记录见 [CHANGELOG.md](CHANGELOG.md)）；内置 **41 个分类、441 条内置规则**
+> （41 分类 441 目标），其中 37 条深度规则。
 
 ```powershell
 python -m pc_cleaner --web       # 网页版：本地控制台，自动打开浏览器（v0.10.0 新增）
@@ -34,7 +34,7 @@ python -m pc_cleaner --clean system_temp  # 清理指定分类（先预览再确
 
 ---
 
-## 🌐 网页版（本地 Web 控制台 · v0.11.0 Aurora Glass 界面）
+## 🌐 网页版（本地 Web 控制台 · v0.12.1 Aurora Glass 界面）
 
 ```powershell
 python -m pc_cleaner --web               # 启动本地网页版并自动打开默认浏览器
@@ -53,6 +53,9 @@ python -m pc_cleaner --web --admin           # 未提权时先 UAC 提权，再�
 - 外观：**Aurora Glass** 视觉——极光漫射背景、悬浮玻璃顶栏/操作坞、环形仪表（扫描进度 → 推荐占比 → 已选占比）、
   按分组着色的图标、现代复选框/开关/弹窗；浅色 / 深色双主题右上角一键切换（`theme.js` 在首帧前读入
   `localStorage` 或跟随系统，避免闪烁）；`Ctrl+K` 聚焦搜索、`Esc` 退出搜索；320px 起响应式无横向滚动。
+- v0.12.0 持续打磨：主题切换圆形扩散（View Transitions）、Hero 数字滚动、扫描完成卡片错峰入场、扫描流光 / 环呼吸；
+  新增**系统盘可用条**、**风险分布堆叠条**、**历史汇总**与目标文件数；空结果可一键开启深度扫描，搜索 / 筛选无结果也有出口。
+- v0.12.1 规则库：`ai_app_caches` 扩到 27 条——新增 DSH 桌面壳（`%APPDATA%/@deepseek-ai/dsh-desktop`）的网页/代码/GPU/着色器缓存与日志，以及豆包 `gecko_cache`、`sdk_storage/log`、Service Worker 脚本缓存、修复缓存、沙箱 Python 缓存；仍只清可重建叶目录。
 - 安全：与 CLI / MCP 共用同一套 `dangerous_reasons` 闸门与 `delete_targets` 引擎；高风险分类 / 永久删除 /
   清空回收站必须在弹窗里输入「确认清理」；预览令牌一次性、300 秒有效；POST 需 `X-PC-CSRF: 1` 且校验 Host/Origin；
   页面无外链资源、无内联脚本（CSP `default-src 'self'`）。
@@ -73,9 +76,9 @@ python -m pc_cleaner --web --admin           # 未提权时先 UAC 提权，再�
 - **二次防御**：受保护路径黑名单、删除前再检查、符号链接/junction 跳过、回收站失败默认保留原文件。
 - **只读体检**：`--health` 16 项系统健康信号；`--checkup` 清理前准备检查；均不改系统设置。
 - **自动化友好**：固定退出码 + JSON 信封；`--mcp` 默认只读，写能力需显式开启。
-- **规则可信度**：40 分类 / 413 目标带来源、置信度与风险理由；`--validate-rules` 输出摘要，完整清单见 [docs/rules-audit.md](docs/rules-audit.md)。
+- **规则可信度**：41 分类 / 441 目标带来源、置信度与风险理由；`--validate-rules` 输出摘要，完整清单见 [docs/rules-audit.md](docs/rules-audit.md)。
 - **应用内清理指南**：覆盖飞书、WPS、微信、QQ、企业微信、钉钉、网盘与影音客户端；没有稳定纯缓存路径的应用只提供入口/风险说明，不猜测目录自动删除；见 [docs/manual-app-cleanup.md](docs/manual-app-cleanup.md)。
-- **分组视图**：汇总表按系统/软件/开发/下载/痕迹/快捷方式/高级折叠 40 个分类，窄终端不折行。
+- **分组视图**：汇总表按系统/软件/开发/下载/痕迹/快捷方式/高级折叠 41 个分类，窄终端不折行。
 - **逐项目标选择**：`o` 进入跨分类勾选表，支持 `1.2,3.4` 直接表达式，也可多次进入分类累计；`o <分类编号>` 保留单分类快捷方式。
 - **工程质量**：`ruff` + `mypy` 进入 CI；测试见下方。
 
@@ -84,7 +87,7 @@ python -m pc_cleaner --web --admin           # 未提权时先 UAC 提权，再�
 
 ---
 
-## 🗂 内置清理分类（40 个）
+## 🗂 内置清理分类（41 个）
 
 | 分类 | 风险 | 清理内容 |
 | --- | --- | --- |
@@ -99,11 +102,12 @@ python -m pc_cleaner --web --admin           # 未提权时先 UAC 提权，再�
 | `game_caches` | 🟡 | Steam/Epic/Battle.net/GOG/Riot 缓存与日志 |
 | `game_runtime_cache` | 🟡 | 无畏契约、三角洲行动、Unreal、CS:GO 运行时缓存 |
 | `live_stream_cache` | 🟡 | 抖音直播伴侣、完美世界竞技平台 |
-| `dev_caches` | 🟡 | pnpm/npm/pip/uv/yarn/Go/cargo/NuGet/Gradle/Maven、`__pycache__`、IDE 日志；不随 `--all` |
+| `dev_caches` | 🟡 | pnpm/npm/node-gyp/pip/uv/yarn/Go/cargo/NuGet/Gradle/Maven、`__pycache__`、IDE 日志；不随 `--all` |
 | `virtualization_caches` | 🟡 | VMware/Docker Desktop/VirtualBox/WSL 日志与构建缓存；不碰 VM 磁盘、镜像/卷、vhdx；不随 `--all` |
 | `remote_desktop_caches` | 🟡 | ToDesk/向日葵/AnyDesk/TeamViewer 日志与 trace；不碰配置、设备 ID、凭据；不随 `--all` |
 | `app_caches_extra` | 🟡 | Office/WPS、Adobe/设计软件、钉钉/QQ/网易云/企业微信、游戏启动器日志、测试版浏览器缓存；不随 `--all` |
 | `collab_app_caches` | 🟡 | Microsoft Store、OneDrive、Slack/Discord/Teams 日志、VS Code、Notion/Obsidian/Signal 缓存；不随 `--all` |
+| `ai_app_caches` | 🟡 | 豆包桌面版 Chromium/Gecko 缓存、Service Worker 脚本缓存、SDK 日志、修复缓存与任务沙箱 npm/Python/下载缓存；DSH 桌面版 Chromium 缓存/日志与更新包缓存；只清可重建叶目录，不碰豆包用户数据/运行时/任务环境、DSH 会话与凭据、MCP 状态目录；不随 `--all` |
 | `downloads_temp` | 🟡 | Downloads 根目录 30 天未修改的未完成下载残片（随 `--all`） |
 | `downloads_installers` | 🟡 | Downloads 根目录 90/180 天未修改的安装包/镜像/压缩包（需单独选） |
 | `downloads_extracted` | 🟡 | 仅当 `foo.zip` 旁存在 `foo/` 时清压缩包（需单独选） |
@@ -130,7 +134,7 @@ python -m pc_cleaner --web --admin           # 未提权时先 UAC 提权，再�
 | `usage_traces` | 🟡 | 最近文档、跳转列表、PowerShell 命令历史（不随 `--all`） |
 
 `recycle_bin` 不在 `rules.json` 中，是引擎特殊项：用 `--clean recycle_bin`、菜单 `r`，
-或配置 `all_includes_recycle_bin` 让 `--all` 带上它。完整证据、置信度与 413 条目标明细见
+或配置 `all_includes_recycle_bin` 让 `--all` 带上它。完整证据、置信度与 441 条目标明细见
 [docs/rules-audit.md](docs/rules-audit.md)。
 
 ---
@@ -250,7 +254,7 @@ python -m pc_cleaner --mcp --mcp-allow-delete    # 额外暴露 delete/undo
 pc_cleaner/        # cli、menu、scanner、engine、rules、lnk、registry、health、mcp、history...
 pc_cleaner/web/    # 网页版：server.py + static/{index.html,app.css,app.js,theme.js,favicon.svg}
 docs/              # json-contract.md、mcp.md、web-ui.md、changelog-archive.md
-tests/                     # 700 个单元测试
+tests/                     # 725 个单元测试
 ```
 
 ---
@@ -261,7 +265,7 @@ tests/                     # 700 个单元测试
 pip install -e ".[dev]"
 python -m ruff check pc_cleaner tests   # 未使用导入 / 导入顺序 / 常见 bug
 python -m mypy                         # win32 平台，含未注解函数
-pytest        # 700 passed；Windows 专属用例需在 Windows 环境执行
+pytest        # 725 passed；Windows 专属用例需在 Windows 环境执行
 pytest --cov=pc_cleaner --cov-report=term-missing   # 覆盖率（Windows CI 会上传 coverage.xml）
 ```
 

@@ -1,6 +1,6 @@
 {
-  "version": "0.11.0",
-  "description": "PC Junk Cleaner 内置清理规则（基于本机实测 + BleachBit/Dism++ 吸收扩充）。v0.9.3 安全加固：删除 clear_dir %LOCALAPPDATA%/npm-cache 父规则（它会连带清空正在运行的 npx/AI 工具，改为只清 _npx/_cacache/_logs）；删除微信 3.x 数据目录、ProgramData/Package Cache、WinSxS、$Recycle.Bin、System32/config/systemprofile 等不可逆或不受支持的规则；新增 ALLOWED_CLEAR_UNDER_PROTECTED（%WINDIR%/System32/LogFiles 与 %WINDIR%/System32/winevt/Logs 仅允许清空内容，根目录不可删）；缓存类规则批量加 skip_if_in_use（被运行中进程占用时跳过）；find_dirs 一律显式 max_depth；chkdsk found.* 由 delete 改为 clear。v0.9.2 增强（本机实测校准）：微信 4.x 补齐 xplugin 插件模块（本机 636MB）与 radium 小程序容器缓存（本机 173MB）、网络缓存通配 net_*、3.x 遗留日志；开发缓存补齐 npm _npx（本机 212MB）/ _cacache / _logs、corepack、各盘根 pnpm store、Maven 仓库、VS Code 日志、JetBrains 日志；新增 system_logs 分类（DISM/CBS/waasmedic/SIH/NetSetup 日志、System32\\LogFiles、setupapi/setuperr 安装日志、USOShared/USOPrivate 更新状态、传递优化缓存、Panther、security\\logs 等）；直播伴侣补齐 perfectworldarena Partitions 与日志；Steam 着色器缓存加规则级 max_depth 避免遍历上百 GB 游戏目录。v0.9.1：所有规则改用标准环境变量/应用默认位置表达，跨机器、跨用户皆可用；补充微信 4.x 升级包与日志缓存、NVIDIA App/Overlay 界面缓存、WebView2 嵌入式浏览器缓存、本地游戏/直播伴侣缓存与 LocalLow GPU 缓存。v0.9.0：BleachBit 浏览器站点数据（DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎、同步数据）、浏览器数据库压缩（compact_db，VACUUM 释放碎片不删数据）、Dism++ 空间回收补充（Windows 事件日志、崩溃内存转储 MEMORY.DMP、.NET 原生映像缓存）。 v0.9.9 新增：broken_shortcuts（失效快捷方式 —— 纯 Python 解析 .lnk，只清「目标所在卷可访问但目标确实不存在」的死链；离线盘/移动盘/网络共享/URL/系统命名空间一律不动，Startup 默认排除）与 usage_traces（使用痕迹 —— 最近文档、跳转列表、PowerShell 命令历史；同时把 Recent 从 system_temp 移出，不再被 safe 分类静默清空）。分类数 34、目标数 300（v0.9.22 起为 38 分类 / 330 目标）。 v0.9.12：新增下载安装包/未完成下载/已解压压缩包、系统级 WER，扩展系统/GPU/通信/浏览器缓存覆盖。 v0.9.13：Office/Adobe/微信小程序缓存改为默认清理；缓存/临时目录被占用时只清未锁定子项。 v0.9.14：菜单新增一键推荐（p）、深度切换（D）、管理员重启（e），并把 rules.json 的分类说明展示到详情页。 v0.9.15：工程质量整改（ruff/mypy 闸门、仓库卫生、异常链与流重配健壮性），规则内容未变。 v0.9.16：精简 README/CHANGELOG 文档（旧版本记录归档），规则内容未变。 v0.9.18：system_logs 改为 moderate + require_admin，移除安全审计日志/事件日志归档/SystemData 三个高风险目标；delete_dir 支持 paths；统计与校验修复。 v0.9.19：database_compact 降为 moderate；java/crash 的系统字体缓存、遥测 ServiceStore 移入 system_admin；目标数 301→300。 v0.9.21：规则可信度工程（36 分类 / 300 目标）：新增 sources 证据目录与 category.trust（confidence/sources/reviewed_at/verification/scope/rationale）；修正 Firefox/Opera 缓存 Local 路径与 Zoom data 路径；事件日志 .evtx 移入 forensic_logs（risky + 管理员 + 不随 --all），OneDrive FileCoAuth 移入 cloud_reauth（moderate + 不随 --all）；dev_caches/usage_traces 改为 all_excluded；重复规则登记 overlap；新增规则可信度静态校验与审计文档。 v0.9.22：新增虚拟化/容器缓存（VMware、Docker、VirtualBox、WSL）与远程控制日志（ToDesk、向日葵、AnyDesk、TeamViewer）两类，共 24 条；system_logs 补 IIS/IIS Express/ASP.NET/WindowsBackup/MeasuredBoot 6 条；目标数 300→330，分类数 36→38。新分类均为 moderate、需管理员、all_excluded，只清日志/缓存，不碰 VM 磁盘、Docker 镜像/卷、远控配置或凭据；路径先按官方文档与安装目录候选登记，置信度 low，待 Windows 实机复核。 v0.9.23：新增 app_caches_extra（40 条，low，all_excluded）：Office/WPS、Adobe/设计软件、DingTalk/QQ/网易云/WXWork、EA/Ubisoft/Rockstar/Minecraft/Roblox/Epic/Battle.net/GOG/Riot 日志，以及 Chromium/Edge Beta/Dev/Canary 与 Chrome Beta/Dev/Canary 缓存。只清 Cache/Logs，不碰文档、聊天记录、游戏存档、配置；路径待 Windows 实机复核。目标数 330→370，分类数 38→39。 v0.9.24：菜单新增 o 目标级选择（只清分类下部分目标），选择后显示已选分类/目标/可释放空间，目标行按分类风险标 [谨慎]/[高风险]。 v0.9.25：新增 collab_app_caches（20 条，medium，all_excluded）：Microsoft Store、OneDrive、Slack/Discord/Teams 的日志与 Service Worker、VS Code、Notion/Obsidian/Signal 的 Electron 缓存；只清可重建缓存，不碰聊天记录、登录态、云文件、扩展和设置。目标数 370→390，分类数 39→40。 v0.9.26：交互菜单 o 无参数时进入跨分类逐项目标勾选表，可多次进入不同分类累计目标，动态显示已选分类/目标/可释放；o <编号> 保留单分类快捷方式。规则数不变（40 分类 / 390 目标）。 v0.9.27：跨分类目标选择支持 1.2,3.4 表达式（分类.目标；可 1.2-4、2.all、1.2+3），原子校验，任一编号无效则整条不生效。规则数不变（40 分类 / 390 目标）。 v0.9.30 规则扩展：开发缓存新增 Poetry 官方缓存目录；补充 Edge/Chrome Beta/Dev/Canary 的 Code Cache/GPUCache（低置信度、仅显式选择）；修正 Delivery Optimization 缓存路径为 Microsoft Learn 记录的 NetworkService 默认位置。 v0.9.30 浏览器缓存扩展：补充 Brave/Vivaldi/Opera 的代码缓存与 Service Worker CacheStorage，以及 Firefox 启动/着色器/缩略图缓存；统一放在低置信度 opt-in 类别。 v0.9.30.1：开发工具覆盖补充 JetBrains/Android Studio 日志与 Unity Package Manager 默认全局缓存；修正 JetBrains 日志路径应位于 LocalAppData，明确不清 Local History。",
+  "version": "0.12.1",
+  "description": "PC Junk Cleaner 内置清理规则（基于本机实测 + BleachBit/Dism++ 吸收扩充）。v0.9.3 安全加固：删除 clear_dir %LOCALAPPDATA%/npm-cache 父规则（它会连带清空正在运行的 npx/AI 工具，改为只清 _npx/_cacache/_logs）；删除微信 3.x 数据目录、ProgramData/Package Cache、WinSxS、$Recycle.Bin、System32/config/systemprofile 等不可逆或不受支持的规则；新增 ALLOWED_CLEAR_UNDER_PROTECTED（%WINDIR%/System32/LogFiles 与 %WINDIR%/System32/winevt/Logs 仅允许清空内容，根目录不可删）；缓存类规则批量加 skip_if_in_use（被运行中进程占用时跳过）；find_dirs 一律显式 max_depth；chkdsk found.* 由 delete 改为 clear。v0.9.2 增强（本机实测校准）：微信 4.x 补齐 xplugin 插件模块（本机 636MB）与 radium 小程序容器缓存（本机 173MB）、网络缓存通配 net_*、3.x 遗留日志；开发缓存补齐 npm _npx（本机 212MB）/ _cacache / _logs、corepack、各盘根 pnpm store、Maven 仓库、VS Code 日志、JetBrains 日志；新增 system_logs 分类（DISM/CBS/waasmedic/SIH/NetSetup 日志、System32\\LogFiles、setupapi/setuperr 安装日志、USOShared/USOPrivate 更新状态、传递优化缓存、Panther、security\\logs 等）；直播伴侣补齐 perfectworldarena Partitions 与日志；Steam 着色器缓存加规则级 max_depth 避免遍历上百 GB 游戏目录。v0.9.1：所有规则改用标准环境变量/应用默认位置表达，跨机器、跨用户皆可用；补充微信 4.x 升级包与日志缓存、NVIDIA App/Overlay 界面缓存、WebView2 嵌入式浏览器缓存、本地游戏/直播伴侣缓存与 LocalLow GPU 缓存。v0.9.0：BleachBit 浏览器站点数据（DOM/本地存储、会话、站点偏好、登录/表单数据、搜索引擎、同步数据）、浏览器数据库压缩（compact_db，VACUUM 释放碎片不删数据）、Dism++ 空间回收补充（Windows 事件日志、崩溃内存转储 MEMORY.DMP、.NET 原生映像缓存）。 v0.9.9 新增：broken_shortcuts（失效快捷方式 —— 纯 Python 解析 .lnk，只清「目标所在卷可访问但目标确实不存在」的死链；离线盘/移动盘/网络共享/URL/系统命名空间一律不动，Startup 默认排除）与 usage_traces（使用痕迹 —— 最近文档、跳转列表、PowerShell 命令历史；同时把 Recent 从 system_temp 移出，不再被 safe 分类静默清空）。分类数 34、目标数 300（v0.9.22 起为 38 分类 / 330 目标）。 v0.9.12：新增下载安装包/未完成下载/已解压压缩包、系统级 WER，扩展系统/GPU/通信/浏览器缓存覆盖。 v0.9.13：Office/Adobe/微信小程序缓存改为默认清理；缓存/临时目录被占用时只清未锁定子项。 v0.9.14：菜单新增一键推荐（p）、深度切换（D）、管理员重启（e），并把 rules.json 的分类说明展示到详情页。 v0.9.15：工程质量整改（ruff/mypy 闸门、仓库卫生、异常链与流重配健壮性），规则内容未变。 v0.9.16：精简 README/CHANGELOG 文档（旧版本记录归档），规则内容未变。 v0.9.18：system_logs 改为 moderate + require_admin，移除安全审计日志/事件日志归档/SystemData 三个高风险目标；delete_dir 支持 paths；统计与校验修复。 v0.9.19：database_compact 降为 moderate；java/crash 的系统字体缓存、遥测 ServiceStore 移入 system_admin；目标数 301→300。 v0.9.21：规则可信度工程（36 分类 / 300 目标）：新增 sources 证据目录与 category.trust（confidence/sources/reviewed_at/verification/scope/rationale）；修正 Firefox/Opera 缓存 Local 路径与 Zoom data 路径；事件日志 .evtx 移入 forensic_logs（risky + 管理员 + 不随 --all），OneDrive FileCoAuth 移入 cloud_reauth（moderate + 不随 --all）；dev_caches/usage_traces 改为 all_excluded；重复规则登记 overlap；新增规则可信度静态校验与审计文档。 v0.9.22：新增虚拟化/容器缓存（VMware、Docker、VirtualBox、WSL）与远程控制日志（ToDesk、向日葵、AnyDesk、TeamViewer）两类，共 24 条；system_logs 补 IIS/IIS Express/ASP.NET/WindowsBackup/MeasuredBoot 6 条；目标数 300→330，分类数 36→38。新分类均为 moderate、需管理员、all_excluded，只清日志/缓存，不碰 VM 磁盘、Docker 镜像/卷、远控配置或凭据；路径先按官方文档与安装目录候选登记，置信度 low，待 Windows 实机复核。 v0.9.23：新增 app_caches_extra（40 条，low，all_excluded）：Office/WPS、Adobe/设计软件、DingTalk/QQ/网易云/WXWork、EA/Ubisoft/Rockstar/Minecraft/Roblox/Epic/Battle.net/GOG/Riot 日志，以及 Chromium/Edge Beta/Dev/Canary 与 Chrome Beta/Dev/Canary 缓存。只清 Cache/Logs，不碰文档、聊天记录、游戏存档、配置；路径待 Windows 实机复核。目标数 330→370，分类数 38→39。 v0.9.24：菜单新增 o 目标级选择（只清分类下部分目标），选择后显示已选分类/目标/可释放空间，目标行按分类风险标 [谨慎]/[高风险]。 v0.9.25：新增 collab_app_caches（20 条，medium，all_excluded）：Microsoft Store、OneDrive、Slack/Discord/Teams 的日志与 Service Worker、VS Code、Notion/Obsidian/Signal 的 Electron 缓存；只清可重建缓存，不碰聊天记录、登录态、云文件、扩展和设置。目标数 370→390，分类数 39→40。 v0.9.26：交互菜单 o 无参数时进入跨分类逐项目标勾选表，可多次进入不同分类累计目标，动态显示已选分类/目标/可释放；o <编号> 保留单分类快捷方式。规则数不变（40 分类 / 390 目标）。 v0.9.27：跨分类目标选择支持 1.2,3.4 表达式（分类.目标；可 1.2-4、2.all、1.2+3），原子校验，任一编号无效则整条不生效。规则数不变（40 分类 / 390 目标）。 v0.9.30 规则扩展：开发缓存新增 Poetry 官方缓存目录；补充 Edge/Chrome Beta/Dev/Canary 的 Code Cache/GPUCache（低置信度、仅显式选择）；修正 Delivery Optimization 缓存路径为 Microsoft Learn 记录的 NetworkService 默认位置。 v0.9.30 浏览器缓存扩展：补充 Brave/Vivaldi/Opera 的代码缓存与 Service Worker CacheStorage，以及 Firefox 启动/着色器/缩略图缓存；统一放在低置信度 opt-in 类别。 v0.9.30.1：开发工具覆盖补充 JetBrains/Android Studio 日志与 Unity Package Manager 默认全局缓存；修正 JetBrains 日志路径应位于 LocalAppData，明确不清 Local History。 v0.12.0 规则库补充（2027-01-01）：新增 ai_app_caches 分类（13 条，moderate + all_excluded + low）：豆包桌面版 Chromium 网页/代码/GPU 缓存、任务沙箱 npm _cacache/_npx/_logs 与运行时下载缓存，以及 DSH 桌面版更新包缓存（%LOCALAPPDATA%/@deepseek-aidsh-desktop-updater）；dev_caches 增加 node-gyp 头文件缓存（%LOCALAPPDATA%/node-gyp/Cache）。仅清叶缓存目录，绝不把 Doubao/User Data、sandbox_runtime/bases、sandbox_envs_dir、sdk_storage、~/.dsh 或桌面壳数据目录作为目标。分类数 40→41、目标数 413→427，deep_only 仍为 37。 v0.12.1 规则库补充（2027-01-01）：ai_app_caches 从 13 条扩至 27 条——新增 DSH 桌面壳（%APPDATA%/@deepseek-ai/dsh-desktop）的 Cache/Code Cache/GPUCache/GrShaderCache/Dawn*、ShaderCache、GPUPersistentCache、logs；豆包新增 gecko_cache、Service Worker/ScriptCache、sdk_storage/log、repair/cache、sandbox_runtime/.cache/python。仍只清叶缓存/日志；目标数 427→441，分类数 41 不变，deep_only 37 不变。",
   "note": "路径支持 Windows 环境变量（%TEMP% / %LOCALAPPDATA% / %APPDATA% / %WINDIR% / %USERPROFILE% / %SYSTEMDRIVE%）、~ 与 <CWD> 占位符；分隔符统一使用 /，运行时自动规范化。带 \"deep_only\": true 的规则只在 --deep 深度模式下启用；require_admin: true 表示需管理员权限。find_dirs 可带 \"max_depth\" 限制下探层数（避免遍历巨型目录）；glob_files / files_by_rule / zero_byte_files 可带 \"ext\" 扩展名过滤；\"skip_if_in_use\": true 表示该目标被运行中进程占用（存在打开句柄，或某进程的可执行文件/命令行位于目标之内）时跳过并计入 skipped —— 用于避免删除正在运行的程序（npm _npx、系统更新缓存等）；分类级 \"partial_if_in_use\": true 时，CLEAR 目标只逐项清理未锁定子项，而不是整目标跳过（仅用于缓存/临时目录）。所有路径均以标准环境变量与软件默认位置表达，任何用户/任何电脑均可生效；本机特有的盘符路径（如 D:/Steam、D:/.pnpm-store）仅作为额外候选，目标盘符不存在时自动跳过，不影响其它机器。",
   "manual_notes": "以下为 BleachBit/Dism++ 中的项目，但属于【注册表 / 系统级工具】范畴，本工具只做只读扫描或干脆不处理，绝不删除：1) MUICache——注册表 HKCU\\Software\\Microsoft\\Windows\\Shell\\MUICache（以及 HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache）：v0.9.9 起由 `--registry-scan` 只读报告其中的孤儿缓存，**不删除**；2) 快速运行/最近查询/Shellbags——注册表 RunMRU / TypedPaths / BagMRU：RunMRU 与 TypedPaths 属使用痕迹（本工具不清理注册表，保持只读）；BagMRU/Shellbags 属取证类键，涉及外壳行为，明确不扫；3) 剪贴板——系统剪贴板内容（非文件）；4) 释放磁盘空闲区域——需要覆盖写空白扇区（如 sdelete / cipher /w）；5) 系统还原点——卷影副本（vssadmin delete shadows）；6) 被取代的WinSxS组件——DISM /online /cleanup-image/startcomponentcleanup；7) 以前的Dism++组件——Dism++ 自身残留，通常随其卸载清理；8) 零售演示离线内容 / 损坏的Appx——需按版本判定，建议用 DISM 或系统清理。关于注册表：本工具**只提供只读扫描**（--registry-scan / MCP registry_scan），CLI 与 MCP 均无清理入口 —— 删除注册表项不释放磁盘空间，且误删风险高；要动手请自行用 regedit 核对，并先 `reg export <路径> backup.reg` 备份。",
   "categories": [
@@ -1233,9 +1233,16 @@
           "deep_only": true,
           "skip_if_in_use": true,
           "why": "Unity 官方文档记录 Windows 用户默认 UPM 全局缓存为 %LOCALAPPDATA%\\Unity\\cache；UPM_CACHE_ROOT/cacheRoot 可覆盖位置，因此仅作为默认路径候选且需显式选择。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/node-gyp/Cache",
+          "label": "node-gyp 原生模块头文件缓存",
+          "skip_if_in_use": true,
+          "why": "node-gyp 官方 README 说明 install 会下载 Node.js 头文件，--devdir 默认使用操作系统缓存目录；本机实测位于 %LOCALAPPDATA%\\node-gyp\\Cache\\22.23.2（约 59 MB）。清理后编译原生模块时会重新下载，需要联网；只清该缓存，不碰全局 node_modules 或 npm-cache。"
         }
       ],
-      "note": "pnpm/npm/pip/uv/yarn/Go/cargo/NuGet/Gradle/Maven/Poetry、IDE 日志、Electron/Docker/Unity 缓存。均可重建但可能需要重新下载依赖或重新构建；all_excluded，需显式选择。Bun 全局缓存未纳入：启用 globalStore 的项目可能通过链接引用该目录，直接删除可能破坏项目依赖。",
+      "note": "pnpm/npm/node-gyp/pip/uv/yarn/Go/cargo/NuGet/Gradle/Maven/Poetry、IDE 日志、Electron/Docker/Unity 缓存。均可重建但可能需要重新下载依赖或重新构建；all_excluded，需显式选择。Bun 全局缓存未纳入：启用 globalStore 的项目可能通过链接引用该目录，直接删除可能破坏项目依赖。",
       "trust": {
         "confidence": "medium",
         "sources": [
@@ -1244,12 +1251,13 @@
           "poetry-docs",
           "jetbrains-ide-docs",
           "android-developers",
-          "unity-upm-docs"
+          "unity-upm-docs",
+          "node-gyp-docs"
         ],
-        "reviewed_at": "2026-12-12",
+        "reviewed_at": "2027-01-01",
         "verification": "static-audit",
         "scope": "Windows 10/11",
-        "rationale": "开发缓存可重建但成本较高，分类不随 --all 自动清理。Poetry、JetBrains/Android Studio 日志与 Unity UPM 默认缓存路径有厂商文档依据；JetBrains 只清 log 子目录，避免触及 system 目录内的 Local History。Unity UPM 缓存位置可被配置覆盖，规则只代表默认路径候选。"
+        "rationale": "开发缓存可重建但成本较高，分类不随 --all 自动清理。Poetry、JetBrains/Android Studio 日志与 Unity UPM 默认缓存路径有厂商文档依据；JetBrains 只清 log 子目录，避免触及 system 目录内的 Local History。Unity UPM 缓存位置可被配置覆盖，规则只代表默认路径候选。 node-gyp 头文件缓存路径依据其 README 的默认缓存目录说明与本机实测（%LOCALAPPDATA%\\node-gyp\\Cache）。"
       },
       "all_excluded": true
     },
@@ -3755,6 +3763,215 @@
           "skip_if_in_use": true
         }
       ]
+    },
+    {
+      "key": "ai_app_caches",
+      "label": "AI 桌面应用缓存",
+      "risk": "moderate",
+      "all_excluded": true,
+      "note": "豆包桌面版（Chromium 内核）的网页/代码/GPU/gecko_cache 缓存、Service Worker 脚本缓存、任务沙箱 npm/Python 缓存与运行时下载包、SDK 运行日志、修复工具下载缓存，以及 DSH 桌面版（Electron/Chromium）的网页/代码/GPU 缓存、日志与更新包缓存。只清可重建缓存/日志叶目录；绝不删除 Doubao/User Data 整体、Default/.doubao（agent_mode 工作区）、sdk_storage 账号/消息数据库（仅清其 log 子目录）、sandbox_runtime/bases（已解压运行时）、Default/sandbox_envs_dir（任务环境）、@deepseek-ai/dsh-desktop 整体（仅清明确缓存/日志子目录）或 ~/.dsh（会话、凭据、插件）。MCP 状态目录（JianyingHubMCP、chrome-devtools-mcp、dreamina_novel_cli）与 DoubaoLinkRouter 运行组件也不在清理范围。关闭对应应用并显式选择后再清；占用时跳过。",
+      "trust": {
+        "confidence": "low",
+        "sources": [
+          "local-observation",
+          "dsh-desktop-docs"
+        ],
+        "reviewed_at": "2027-01-01",
+        "verification": "static-audit",
+        "scope": "Windows 10/11（本机实测：豆包 2.40.20、DeepSeek Harness 0.4.0-rc.2；DSH 桌面壳缓存位于 %APPDATA%/@deepseek-ai/dsh-desktop，豆包 SDK 日志位于 sdk_storage/log）",
+        "rationale": "豆包与 DSH 桌面壳路径来自本机 Windows 实测（豆包 2.40.20、DSH 0.4.0-rc.2）与 npm 缓存结构，并非厂商承诺的跨版本布局，因此保持 low confidence、moderate、all_excluded；只针对叶缓存/日志目录（含 gecko_cache、Service Worker/ScriptCache、sdk_storage/log、repair/cache、sandbox_runtime/.cache/python 与 DSH 桌面壳 Cache/Code Cache/GPU*/ShaderCache/GPUPersistentCache/logs），不把整个 User Data 或 dsh-desktop 当作缓存。DSH 更新目录由本机 app-update.yml 的 updaterCacheDirName 确认，并与官方桌面端清理文档列出的目录一致。所有沙箱缓存删除后可能需要联网重新下载，故不进入一键推荐或 --all。"
+      },
+      "targets": [
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/Doubao/User Data/Default/Cache",
+          "label": "豆包网页缓存",
+          "skip_if_in_use": true,
+          "why": "本机实测豆包 2.40.20 为 Chromium 内核（User Data/Default 布局）；只清这一个可重建缓存叶目录，不包含 sdk_storage 中的账号/消息数据库、IndexedDB、Local Storage 或登录态。Cache 为 HTTP 网页缓存。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/Doubao/User Data/Default/Code Cache",
+          "label": "豆包 JS 代码缓存",
+          "skip_if_in_use": true,
+          "why": "Chromium V8 编译后的 JavaScript 代码缓存，可自动重建；只清此叶目录，不碰应用数据。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/Doubao/User Data/Default/GPUCache",
+          "label": "豆包 GPU 缓存",
+          "skip_if_in_use": true,
+          "why": "Chromium 渲染进程 GPU 资源缓存，可自动重建；只清此叶目录，不碰应用数据。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/Doubao/User Data/Default/DawnGraphiteCache",
+          "label": "豆包 Dawn Graphite 缓存",
+          "skip_if_in_use": true,
+          "why": "Chromium Dawn/Graphite 图形后端缓存，可自动重建；只清此叶目录，不碰应用数据。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/Doubao/User Data/Default/DawnWebGPUCache",
+          "label": "豆包 Dawn WebGPU 缓存",
+          "skip_if_in_use": true,
+          "why": "Chromium Dawn/WebGPU 着色器缓存，可自动重建；只清此叶目录，不碰应用数据。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/Doubao/User Data/GrShaderCache",
+          "label": "豆包 GrShader 着色器缓存",
+          "skip_if_in_use": true,
+          "why": "Chromium 共享着色器缓存，可自动重建；只清此叶目录，不碰应用数据。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/Doubao/User Data/GraphiteDawnCache",
+          "label": "豆包 GraphiteDawn 缓存",
+          "skip_if_in_use": true,
+          "why": "Chromium Graphite/Dawn 共享缓存，可自动重建；只清此叶目录，不碰应用数据。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/Doubao/User Data/ShaderCache",
+          "label": "豆包 ShaderCache 着色器缓存",
+          "skip_if_in_use": true,
+          "why": "Chromium 着色器缓存，可自动重建；只清此叶目录，不碰应用数据。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/Doubao/User Data/sandbox_runtime/.cache/node/npm-cache/_cacache",
+          "label": "豆包沙箱 npm 内容缓存(_cacache)",
+          "skip_if_in_use": true,
+          "why": "npm 内容寻址包缓存，可重建；本机实测约 565 MB。位于豆包任务沙箱运行时内，删除后新任务可能重新下载依赖；仅在豆包退出且显式选择时清理。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/Doubao/User Data/sandbox_runtime/.cache/node/npm-cache/_npx",
+          "label": "豆包沙箱 npx 工具安装缓存(_npx)",
+          "skip_if_in_use": true,
+          "why": "npm exec/npx 安装缓存（本机约 642 MB，含剪映 MCP、chrome-devtools-mcp、Playwright 等连接器包）；删除后下次使用会重新下载安装，离线任务可能不可用。不是用户项目目录；仅显式选择、退出豆包后清理。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/Doubao/User Data/sandbox_runtime/.cache/node/npm-cache/_logs",
+          "label": "豆包沙箱 npm 调试日志(_logs)",
+          "skip_if_in_use": true,
+          "why": "npm 调试日志（本机约 0.6 MB），可删除；不影响已安装依赖。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/Doubao/User Data/sandbox_runtime/downloads",
+          "label": "豆包沙箱运行时下载缓存",
+          "skip_if_in_use": true,
+          "why": "沙箱运行时下载的 Node/Python 等运行时压缩包（zstd/zip，本机约 174 MB）；已解压的 bases 保留。删除后未来可能需要重新下载，不影响豆包本体安装；仅显式选择、退出豆包后清理。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/@deepseek-aidsh-desktop-updater",
+          "label": "DSH 桌面版更新安装包缓存",
+          "skip_if_in_use": true,
+          "why": "本机 DSH 0.4.0-rc.2 的 resources/app-update.yml 将 updaterCacheDirName 指向此目录，实测仅含 installer.exe（约 299 MB），与已安装版本一致且未被运行中进程使用。删除后下次更新会重新下载；不触碰 ~/.dsh 或 %APPDATA%/@deepseek-ai/dsh-desktop。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/Doubao/User Data/gecko_cache",
+          "label": "豆包 Gecko 网页缓存",
+          "skip_if_in_use": true,
+          "why": "豆包内置 Gecko 渲染缓存（本机实测约 17.9 MB，flow_web_entries 子目录）；只清这个缓存叶目录，不碰 sdk_storage 数据库、会话与登录态。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/Doubao/User Data/Default/Service Worker/ScriptCache",
+          "label": "豆包 Service Worker 脚本缓存",
+          "skip_if_in_use": true,
+          "why": "Chromium Service Worker 的编译脚本缓存（本机约 2.1 MB），可自动重建；同级的 Service Worker/Database 站点数据不在清理范围。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/Doubao/User Data/sdk_storage/log",
+          "label": "豆包 SDK 运行日志",
+          "skip_if_in_use": true,
+          "why": "豆包 SDK 的滚动运行日志（saman_*.log、netmain *.alaudalog、xlog 等，本机实测约 14.4 MB）；只清 log 子目录，不碰同级账号/消息数据库（settings.db、messages.db、im.db、cookie_store.db 等）。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/Doubao/User Data/repair/cache",
+          "label": "豆包修复工具下载缓存",
+          "skip_if_in_use": true,
+          "why": "repair/cache 中下载的修复工具与调试日志（本机约 4.9 MB）；仅缓存，repair/record.json 与 report 保留。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%LOCALAPPDATA%/Doubao/User Data/sandbox_runtime/.cache/python",
+          "label": "豆包沙箱 Python 字节码缓存",
+          "skip_if_in_use": true,
+          "why": "沙箱运行时的 Python 字节码缓存（pyc-cache，可自动生成；本机约 0.04 MB）。与已覆盖的 node/npm-cache 同为 .cache 下可重建缓存；不碰 sandbox_runtime/bases。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%APPDATA%/@deepseek-ai/dsh-desktop/Cache",
+          "label": "DSH 桌面版网页缓存",
+          "skip_if_in_use": true,
+          "why": "DSH 桌面壳（Electron/Chromium）HTTP 网页缓存（本机实测约 6.3 MB）；只清 Cache 叶目录，不碰 Local Storage、Session Storage、Network、IndexedDB 等登录态/站点数据。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%APPDATA%/@deepseek-ai/dsh-desktop/Code Cache",
+          "label": "DSH 桌面版 JS 代码缓存",
+          "skip_if_in_use": true,
+          "why": "Chromium V8 编译后的 JS 代码缓存（本机约 0.4 MB），可自动重建；只清此叶目录。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%APPDATA%/@deepseek-ai/dsh-desktop/GPUCache",
+          "label": "DSH 桌面版 GPU 缓存",
+          "skip_if_in_use": true,
+          "why": "Electron GPU 资源缓存（本机约 1.6 MB），可自动重建；只清此叶目录。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%APPDATA%/@deepseek-ai/dsh-desktop/GrShaderCache",
+          "label": "DSH 桌面版 GrShader 着色器缓存",
+          "skip_if_in_use": true,
+          "why": "Chromium 共享着色器缓存（本机约 5.6 MB），可自动重建；只清此叶目录。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%APPDATA%/@deepseek-ai/dsh-desktop/DawnGraphiteCache",
+          "label": "DSH 桌面版 Dawn Graphite 缓存",
+          "skip_if_in_use": true,
+          "why": "Chromium Dawn/Graphite 图形后端缓存（本机约 0.5 MB），可自动重建；只清此叶目录。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%APPDATA%/@deepseek-ai/dsh-desktop/DawnWebGPUCache",
+          "label": "DSH 桌面版 Dawn WebGPU 缓存",
+          "skip_if_in_use": true,
+          "why": "Chromium Dawn/WebGPU 着色器缓存（本机约 0.5 MB），可自动重建；只清此叶目录。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%APPDATA%/@deepseek-ai/dsh-desktop/ShaderCache",
+          "label": "DSH 桌面版 ShaderCache 着色器缓存",
+          "skip_if_in_use": true,
+          "why": "Chromium 着色器缓存（本机约 0.5 MB），可自动重建；只清此叶目录。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%APPDATA%/@deepseek-ai/dsh-desktop/GPUPersistentCache",
+          "label": "DSH 桌面版 GPU 持久缓存",
+          "skip_if_in_use": true,
+          "why": "Chromium GPU 持久缓存目录（本机实测存在、接近空）；可重建，只清此叶目录。"
+        },
+        {
+          "type": "clear_dir",
+          "path": "%APPDATA%/@deepseek-ai/dsh-desktop/logs",
+          "label": "DSH 桌面版运行日志",
+          "skip_if_in_use": true,
+          "why": "DSH 桌面壳运行日志目录（本机实测当前为空，后续会写入）；只清 logs 子目录，不碰会话、凭据或站点数据。"
+        }
+      ]
     }
   ],
   "sources": {
@@ -3929,6 +4146,18 @@
       "name": "WPS 服务中心：云文档缓存清理与位置管理",
       "url": "https://help.wps.cn/c/wps-cloud-service-cjwt/2115623795314360321?entry=category&from=wps-cloud-service-cjwt",
       "note": "WPS 云文档缓存通过客户端存储管理/释放空间操作清理，且缓存位置可更改；不假定固定路径，不直接删除账号缓存或云文档目录。"
+    },
+    "dsh-desktop-docs": {
+      "kind": "vendor-doc",
+      "name": "DeepSeek Harness 文档：卸载 DSH 桌面端",
+      "url": "https://deepseek-harness.github.io/deepseek-harness/guide/desktop-uninstall-cleanup.md",
+      "note": "官方清理脚本将 %LOCALAPPDATA%\\@deepseek-aidsh-desktop-updater 列为桌面端数据目录之一；本机安装的 resources/app-update.yml 写明 updaterCacheDirName 即该目录。规则仅清理这个更新包缓存，不触碰 ~/.dsh 会话/凭据与 @deepseek-ai\\dsh-desktop 登录态。"
+    },
+    "node-gyp-docs": {
+      "kind": "vendor-doc",
+      "name": "node-gyp README：Command Options / --devdir",
+      "url": "https://github.com/nodejs/node-gyp#command-options",
+      "note": "官方 README 说明 node-gyp install 会下载 Node.js 头文件，--devdir 默认使用操作系统缓存目录；本机实测路径为 %LOCALAPPDATA%\\node-gyp\\Cache\\<版本>。"
     }
   }
 }

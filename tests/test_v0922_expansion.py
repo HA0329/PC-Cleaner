@@ -21,8 +21,8 @@ def _category(key: str) -> dict:
 
 def test_expansion_counts() -> None:
     data = _data()
-    assert len(data["categories"]) == 40
-    assert sum(len(c["targets"]) for c in data["categories"]) == 413
+    assert len(data["categories"]) == 41
+    assert sum(len(c["targets"]) for c in data["categories"]) == 441
 
 
 def test_new_categories_are_opt_in_and_low_confidence() -> None:

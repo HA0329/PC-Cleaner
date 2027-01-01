@@ -1,4 +1,4 @@
-# 网页版设计（v0.11.0）· 本地 Web 控制台
+# 网页版设计（v0.12.1）· 本地 Web 控制台
 
 > 目标：让 PC Cleaner 不止是"命令行 + 菜单"，而是打开浏览器就能用的本地清理控制台。
 > 设计关键词：**Aurora Glass（现代通透）、可信、先预览后执行、默认可恢复**。
@@ -44,7 +44,7 @@ python -m pc_cleaner --web --deep
 **终端输出**（示例）：
 
 ```
-  PC Cleaner 网页版 v0.11.0 已启动
+  PC Cleaner 网页版 v0.12.1 已启动
   访问地址: http://127.0.0.1:8765/?token=6xQ...（每次启动都不同）
   仅监听本机 127.0.0.1 · 关闭此窗口或按 Ctrl+C 停止服务
   （访问令牌与本次运行绑定；重启后请使用新地址）
@@ -107,7 +107,7 @@ API 请求由 JS 带 `X-PC-Token` 请求头；**不下发 Cookie**。刷新页�
 
 ```
 ┌───────────────────────────────────────────────────────────────────────────┐
-│ 悬浮玻璃顶栏（sticky） [Brand v0.11.0]          [权限] [☀/☾] [清理历史 N] │
+│ 悬浮玻璃顶栏（sticky） [Brand v0.12.1]          [权限] [☀/☾] [清理历史 N] │
 ├───────────────────────────────────────────────────────────────────────────┤
 │ Hero（左）                                              概览卡（右）       │
 │  · 本地安全清理 / 默认移入回收站                        存储概览 · 状态     │
@@ -138,20 +138,20 @@ API 请求由 JS 带 `X-PC-Token` 请求头；**不下发 Cookie**。刷新页�
 | 组件 | 职责 |
 | --- | --- |
 | **顶栏（悬浮玻璃）** | 品牌 + 版本 chip、权限状态、☀/☾ 主题切换（`aria-label` 随主题更新）、清理历史入口与条数。滚动时保持 sticky，并用渐变遮罩防止内容从顶部“穿帮”。 |
-| **Hero** | 一屏给出价值说明与三个主动作：**应用推荐方案**（只套用推荐勾选，按钮显示推荐体积 / 已应用状态）、重新扫描、深度扫描开关。 |
-| **概览卡** | 环形仪表（SVG，`pathLength=100`）：扫描中 = 扫描进度；完成后未选 = 推荐占比；已选 = 已选占比。中心数字随之切换（总量 / 已选体积），下方三列统计（推荐可清理 / 扫描用时 / 扫描模式）与风险体积图例。 |
+| **Hero** | 一屏给出价值说明与三个主动作：**应用推荐方案**（只套用推荐勾选，按钮显示推荐体积 / 已应用状态）、重新扫描、深度扫描开关。左侧另有**系统盘可用条**（来自 `/api/state.disk`：C: 可用 / 总量 / 已用 %）。 |
+| **概览卡** | 环形仪表（SVG，`pathLength=100`）：扫描中 = 扫描进度；完成后未选 = 推荐占比；已选 = 已选占比。中心数字随之切换（总量 / 已选体积），下方三列统计（推荐可清理 / 扫描用时 / 扫描模式）、风险体积图例与**风险分布堆叠条**。 |
 | **扫描进度条** | 扫描期间出现：当前分类名、n/总分类、渐变进度条、已发现目标数与体积（来自 `on_category_done` 实时回调）；完成自动收起。 |
 | **侧栏** | 带彩色分组图标的锚点导航（显示每组分类数）、回收站占用与「清空回收站」入口、安全提示。`sticky` 吸顶。 |
 | **工具栏** | 搜索（分类名/说明/文件名/路径，120ms 防抖；`Ctrl+K`/`⌘K` 聚焦并全选，`Esc` 失焦）、筛选、排序、显示高风险。 |
-| **分类卡** | 自绘复选框（整类全选 / 部分 indeterminate）、分组彩色图标块、名称 + 风险徽标 + 推荐/需单独选择/需管理员标签、说明（≤2 行）、体积、目标数、展开按钮；选中态整卡主色描边 + 3px 光环 + 淡色底。 |
-| **目标列表** | 展开后按体积降序（最多 150 行，超出提示）；每行：自绘复选框、动作类型（清空/删除/文件/压缩）、标签、完整路径（省略号 + title）、大小、目标级风险徽标。 |
+| **分类卡** | 自绘复选框（整类全选 / 部分 indeterminate）、**分类级彩色图标**（未设计的分类回退分组图标）、名称 + 风险徽标 + 推荐/需单独选择/需管理员标签、说明（≤2 行）、体积、目标数、展开按钮；选中态整卡主色描边 + 3px 光环 + 淡色底。 |
+| **目标列表** | 展开后按体积降序（最多 150 行，超出提示），标题显示「共 N 项 · M 个文件」；每行：自绘复选框、动作类型（清空/删除/文件/压缩）、标签、完整路径（省略号 + title）、大小、目标级风险徽标。 |
 | **悬浮操作坞** | 固定在视口底部（玻璃 + 模糊）：已选分类/目标/体积、清空选择、默认清理方式提示、主按钮「核对并清理」。≤440px 压缩为单行（只留「已选 + 体积 + 清空选择」+ 主按钮）。 |
 | **确认弹窗** | 三块摘要 → 清理方式两卡（图标 + 单选；永久删除卡为危险色）→ 危险提示 → 确认文字输入 → 将清理的分类与明细（可折叠）→ 取消/确认。**头部固定、正文内部滚动、footer 在滚动区外**，矮屏下主按钮也始终可见。 |
 | **执行弹窗** | 弹窗原地切到进度视图：n/N、渐变进度条、当前目标、实时计数、最近 10 条事件流（深色控制台风）、保持窗口打开提示。 |
 | **结果弹窗** | 图标 + 标题 + 主数字（已移入回收站 X / 已释放 X / 已压缩…）；部分成功时顶部标签变琥珀「部分完成」、主数字变琥珀、补一行「未处理：…」；tiles 随数量自适应（2 个即两等分）；撤销/历史/完成。 |
 | **撤销结果** | 大数字 `N 项已恢复` + 标题 + 跳过列表。 |
-| **历史抽屉** | 右侧滑出玻璃抽屉：时间、方式、来源、统计、分类中文标签 chips；`已撤销` 为中性灰徽标；可撤销会话有「撤销此清理」。 |
-| **Toast** | 右下角单条轻提示（同时只保留最新一条；打开弹窗时自动清除），3.8 秒自动消失。 |
+| **历史抽屉** | 右侧滑出玻璃抽屉：顶部**汇总条**（清理次数 / 处理目标 / 已释放 / 进回收站）+ 时间、方式、来源、统计、分类中文标签 chips；`已撤销` 为中性灰徽标；可撤销会话有「撤销此清理」。 |
+| **Toast** | 右下角单条轻提示（同时只保留最新一条；打开弹窗时自动清除），3.8 秒后滑出淡出。 |
 | **主题** | 右上角 ☀/☾ 切换浅色/深色；首帧由 `theme.js` 同步设置 `html[data-theme]`（避免闪烁）；选择写入 `localStorage('pc_cleaner_theme')`，未选过时跟随 `prefers-color-scheme`。 |
 
 ---
@@ -243,7 +243,7 @@ API 请求由 JS 带 `X-PC-Token` 请求头；**不下发 Cookie**。刷新页�
 
 ---
 
-## 6. 视觉规范（v0.11.0 · Aurora Glass）
+## 6. 视觉规范（v0.12.0 · Aurora Glass 持续打磨）
 
 ### 6.1 设计语言与 token
 
@@ -294,6 +294,25 @@ API 请求由 JS 带 `X-PC-Token` 请求头；**不下发 Cookie**。刷新页�
 - 焦点可见：统一 `:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }`；弹窗内 Tab 首尾循环，关闭后焦点还原到触发按钮；打开期间背景 `inert`。
 - 深色 `--on-accent: #03231b` / `--on-danger: #2a0b07`；toast 使用 surface 玻璃样式 + 语义色圆点。
 
+### 6.4 动效系统（v0.12.0）
+
+| 触发 | 动画 | 实现 / 约束 |
+| --- | --- | --- |
+| 切换主题 | 以 ☀/☾ 为圆心的圆形扩散 560ms | `document.startViewTransition` + `clip-path`；不支持或 reduced-motion → 直接切换 |
+| 选择 / 取消分类或推荐 | 环形弧 0.75s；中心数字 460ms 滚动 | SVG `stroke-dashoffset` 过渡 + rAF 插值；`heroNumber.last` 只在数值变化时动画 |
+| 扫描完成 | 分类卡按 40ms 错峰上浮（只播一次）；Hero 卡 / 顶栏进入 | `S.freshList` 一次性标记 + `.is-enter` / `--i`；`animation-fill-mode: backwards` 不压 hover |
+| 扫描中 | 进度条流光 1.5s、环形弧呼吸 1.8s、状态点 blink、骨架 shimmer | 仅 `is-scanning` 时启用的装饰动画 |
+| 展开目标 | 明细从 -4px 渐现 0.26s | `.targets { animation: targets-in ... }` |
+| 勾选 / 结果 | 复选框 tick-pop 0.2s；结果图标 pop 0.5s；主数字 rise 0.4s | 状态反馈，不改变布局 |
+| Toast | 进入 0.24s；3.8s 后 `.is-leaving` 滑出淡出 | 同时只保留一条；打开弹窗时清除 |
+| 减弱动效 | 动画 / 过渡时长压到 0.001ms，并清零 `animation-delay` | `@media (prefers-reduced-motion: reduce)` |
+
+- 动效只用于**状态变化**：不自动循环播放内容级动画；`is-enter` 在扫描完成时消费一次。
+- `pct=0` 时隐藏仪表填充弧（0.25s opacity），消除圆头 `linecap` 在 0% 处的蓝色“幽灵点”。
+- 新信息块：**系统盘可用条**（`/api/state.disk`）、**风险分布堆叠条**（安全/谨慎/高风险宽度 = 体积占比）、
+  **历史汇总**（清理次数/处理目标/已释放/进回收站）、目标标题「N 个文件」、分类级图标（未设计的回退分组图标）；
+  空态提供「开启深度扫描并重新扫描」「清空搜索」「回到全部」等出口。
+
 ---
 
 
@@ -308,7 +327,7 @@ API 请求由 JS 带 `X-PC-Token` 请求头；**不下发 Cookie**。刷新页�
 | --- | --- | --- | --- |
 | GET | `/` | 无 token → 静态外壳；`?token=` → 校验后 303 到 `/#token=…` | HTML 外壳或 303/403；**不设 Set-Cookie** |
 | GET | `/static/<file>` | — | `index.html` / `app.css` / `app.js` / `theme.js` / `favicon.svg`（无需鉴权） |
-| GET | `/api/state` | 需令牌头 | `version, admin, elevated, recycle_available, default_mode, deep_default, show_risky_default, scan_depth, scan_workers, group_labels, group_order, recycle_bin{size_bytes,size}, preview_ttl_seconds, acknowledge_text` |
+| GET | `/api/state` | 需令牌头 | `version, admin, elevated, recycle_available, default_mode, deep_default, show_risky_default, scan_depth, scan_workers, group_labels, group_order, recycle_bin{size_bytes,size}, disk{drive,total_bytes,used_bytes,free_bytes,total,used,free,percent_used}\|null, preview_ttl_seconds, acknowledge_text` |
 | POST | `/api/scan` | `{deep?: bool}` | `{ok, job_id}`；任务结果 `result = {scan_id, deep, created, duration, categories[], totals{size_bytes,target_count,categories_with_content,recommended_categories,recommended_size_bytes}}`；`deep=true` 时遍历深度 ≥50，同时最多 2 个运行中扫描（超出 429） |
 | GET | `/api/jobs/<id>` | 需令牌头 | `{ok, job:{id,kind,status("running"\|"done"\|"error"),progress{current,total,label},events[],partial[],stats,result,error}}` |
 | POST | `/api/preview` | `{scan_id?, selection:[{category, paths[]}], mode?: "recycle"\|"permanent", recycle_bin?:bool}` | `{ok, preview_id, expires_in_seconds, mode, categories[{key,label,risk,target_count,size_bytes,size}], target_count, total_bytes, total_size, recycle_bin, recycle_bin_size_bytes, recycle_bin_size, dangerous[], needs_acknowledge, acknowledge_text, items[{category,category_label,path,label,action,action_label,size_bytes,size,risk}], items_truncated, item_count}`；仅清空回收站（`selection:[]`+`recycle_bin:true`）可省略 `scan_id`；`mode` 非字符串/非法 → 400 |
@@ -318,6 +337,8 @@ API 请求由 JS 带 `X-PC-Token` 请求头；**不下发 Cookie**。刷新页�
 
 **分类对象**（scan job 的 `categories[]`）除上面字段外还含 `note, group, group_label, requires_admin, admin_blocked, all_excluded, scanned, file_count, recommended, targets[]`；
 **目标对象**（`targets[]`）含 `path, name, kind("file"|"dir"), action("clear"|"delete"|"compact"), action_label, label, size_bytes, size, file_count, risk, skip_if_in_use`。
+**系统盘快照（v0.12.0）**：`/api/state.disk` 为只读的 `shutil.disk_usage(%SystemDrive%)` 结果（bytes + 格式化值 +
+`percent_used`，失败为 `null`），仅用于 Hero 左侧容量条；不参与任何扫描/清理判定，也不缓存历史。
 **结果口径字段**（v0.10.1）：`compact_only=true` 当且仅当本次请求的 targets 全是 `compact` 且没有 `recycle_bin`（无论成功数）；
 `bin_only=true` 表示只清空回收站（请求中没有普通 targets）；`requested_mode` 是用户选择的删除方式（`recycle`/`permanent`），
 `mode` 在 `compact_only` 时为 `compact`。`undoable=true` 需满足：回收站模式 + 有实际成功目标 + 历史会话确认落盘 + 未清空回收站。
@@ -338,15 +359,16 @@ pc_cleaner/web/
   __init__.py          # 对外导出 serve_web / create_server / WebState
   server.py            # ThreadingHTTPServer + 路由 + 鉴权 + 内存态（任务/快照/预览）+ 后台线程
   static/index.html    # 单页骨架（无内联脚本/样式、无外链）
-  static/app.css       # Aurora Glass 设计 token、明暗主题、组件、响应式（约 1300 行）
+  static/app.css       # Aurora Glass 设计 token、明暗主题、组件、响应式、动效（约 1400 行）
   static/theme.js      # 首帧主题初始化（localStorage / prefers-color-scheme → html[data-theme]）
-  static/app.js        # 原生 JS 状态机与渲染（约 1930 行；含 sessionStorage 令牌读取 / X-PC-Token 请求头）
+  static/app.js        # 原生 JS 状态机与渲染（约 2080 行；含 sessionStorage 令牌读取 / X-PC-Token 请求头）
   static/favicon.svg
 pc_cleaner_web.bat     # Windows 双击启动器（UTF-8 无 BOM + CRLF；验证 py -3 ≥3.12 否则回退 python）
 pc_cleaner.bat         # 命令行交互菜单启动器（同样验证解释器版本）
 docs/web-ui.md         # 本文档
 tests/test_v103_web_ui.py       # 接口/安全回归（75 个测试函数，参数化后 78 项）
 tests/test_v110_web_ui_design.py  # 24 条视觉重设计契约
+tests/test_v112_ui_polish.py      # 15 条 v0.12.0 动效/信息/流程契约
 ```
 
 **服务端内存态（`WebState`）**：`token`、`jobs`（上限 40；只淘汰非运行中的最旧任务，运行中永不淘汰）、`scans`（最近 6 次扫描快照，普通预览只认快照；仅清空回收站不需要）、`previews`（待执行清单，上限 64、TTL 300s，淘汰最旧）、`clean_requests`（`preview_id → job_id` 幂等映射，上限 256）、`undoing`（正在撤销的 session 集合）。
@@ -365,19 +387,28 @@ tests/test_v110_web_ui_design.py  # 24 条视觉重设计契约
   「应用推荐方案 / 核对并清理」文案与已应用状态、风险图例体积、按钮图标不被文案覆盖、分组图标覆盖与兜底、
   导航/卡片/分组标题带图标、Ctrl+K/Esc、单条 toast 与弹窗清理、清理方式图标/危险态、部分成功警示态、
   弹窗内滚与 footer 独立、历史中文化、自定义复选框、响应式断点、离线无外链、新资源打包、a11y 守卫、深浅色对勾差异。
-- 手动/自动化浏览器验证（无头 Edge + CDP）：真实扫描（40 分类）→ 推荐 → 展开目标 → 确认弹窗 → 清理进度 → 结果 → 高风险确认 →
+- `tests/test_v112_ui_polish.py`（15 条）：`disk` 快照形状 / 异常为 null / `%SystemDrive%` / state 接线、磁盘行、
+  风险分布条、历史汇总、目标文件数、分类级图标与回退、空态深度扫描 / 清空搜索 / 回到全部、View Transition 与回退、
+  Hero 数字滚动、错峰入场只消费一次、tick-pop / result-pop / scan-flow / ring-breathe / toast is-leaving、
+  reduced-motion 清零 delay、关闭弹窗清理移出的 footer。
+- 手动/自动化浏览器验证（无头 Edge + CDP）：真实扫描（41 分类）→ 推荐 → 展开目标 → 确认弹窗 → 清理进度 → 结果 → 高风险确认 →
   历史 → 撤销 → 回收站弹窗；v0.10.1 另验证：URL hash 自动清除、`document.cookie` 为空、刷新后 sessionStorage 令牌仍有效、
   Esc 关闭后焦点还原、320px 无横向溢出。v0.11.0 用同一套 CDP 流程验证：1440 / 768 / 390 / 320 宽度、浅色 + 深色、
   扫描中 / 完成 / 已选 / 已应用推荐 / 核对 / 永久删除确认 / 清空回收站 / 运行中 / 结果（含部分跳过）/ 撤销结果 / 历史；
   另用注入 mock 数据的隔离流程覆盖结果与撤销态，不触碰真实文件。实测：无横向溢出、390 宽模态框 802px 高且主按钮在首屏内、
   控制台零错误。
-- 全量质量门：`pytest`（管理员环境 698 passed / 2 skipped / 0 failed，收集 700）、`ruff`、`mypy`、`--validate-rules`、`tools/audit_rules.py --check`。
+- v0.12.0 验证（同一 CDP 流程 + 注入 mock 的隔离流程）：主题切换圆形扩散、Hero 数字滚动中途值、扫描完成错峰入场、
+  C: 系统盘容量条、风险堆叠条、历史汇总、目标文件数、分类级图标；零结果 → 深度扫描 CTA、扫描失败 → 重试、
+  预览失败 → 重试预览、永久删除 ack、运行中 → 部分成功结果 → 撤销 → 恢复结果、清空回收站、历史汇总；
+  1440 / 390 / 320 无横向溢出、控制台零错误（mock 不触碰真实文件）。
+- 全量质量门：`pytest`（管理员环境 723 passed / 2 skipped / 0 failed，收集 725）、`ruff`、`mypy`、`--validate-rules`、`tools/audit_rules.py --check`。
 
 ---
 
 ## 9.1 界面预览
 
-> 截图由无头 Edge 本地实际运行页面后采集（v0.11.0 Aurora Glass）。`web-home / web-recommended / web-mobile`
+> 截图由无头 Edge 本地实际运行页面后采集（v0.12.0 Aurora Glass：系统盘容量条、风险分布堆叠条、分类级图标、历史汇总）。
+> `web-home / web-recommended / web-mobile`
 > 为真实扫描（仅展示分类标签与体积；不含真实文件路径）；`web-review / web-running / web-result / web-risky-ack /
 > web-history / web-recycle-bin` 来自注入 mock 的隔离流程（假路径 + 模拟删除 / 撤销，不触碰真实文件）。
 > 深色主题：`web-dark-home / web-dark-review / web-dark-result`。
@@ -406,6 +437,10 @@ tests/test_v110_web_ui_design.py  # 24 条视觉重设计契约
 | --- | --- | --- |
 | ![清空回收站](screenshots/web-recycle-bin.png) | ![移动端](screenshots/web-mobile.png) | ![320px](screenshots/web-320.png) |
 
+| 空结果 → 一键深度扫描 | 扫描失败 → 重试 | 预览失败 → 重试预览 |
+| --- | --- | --- |
+| ![空结果](screenshots/web-empty.png) | ![扫描失败](screenshots/web-scan-error.png) | ![预览失败](screenshots/web-preview-error.png) |
+
 ---
 
 ## 10. 已知边界与后续方向
@@ -424,3 +459,4 @@ tests/test_v110_web_ui_design.py  # 24 条视觉重设计契约
 | 健康体检 / 注册表扫描 | 未放入网页版（仍用 `--health` / `--registry-scan`）；后续可加"体检"页签。 |
 | 管理员分类 | v0.10.1 起可用 `--web --admin`（自动 UAC 提权）或以管理员身份运行 `pc_cleaner_web.bat`；未提权时 `admin_blocked` 分类标记为需管理员并禁用。 |
 | 回收站清空 | 复用 `engine.empty_recycle_bin`，清空前后测体积差；不显示方式二选一；不依赖扫描快照与 send2trash。 |
+| 系统盘容量条 | `/api/state.disk` 是取样瞬间的只读 `shutil.disk_usage(%SystemDrive%)` 快照（通常 C:），不对分区/多盘/历史趋势建模；清理后由 `refreshBootLight()` 重新读取。统计失败时整行隐藏。 |

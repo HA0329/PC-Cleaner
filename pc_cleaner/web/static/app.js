@@ -1,4 +1,4 @@
-/* PC Cleaner · 本地清理控制台（v0.11.0 · Aurora Glass）
+/* PC Cleaner · 本地清理控制台（v0.12.1 · Aurora Glass）
  * 全部原生 JS、无外部依赖。所有来自服务端（文件名、分类说明等）的字符串
  * 都用 textContent 写入 DOM，不使用 innerHTML，避免 XSS。
  */
@@ -51,10 +51,31 @@
       advanced: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h9.6M18.4 8H20M4 16h1.6M10.4 16H20" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="16" cy="8" r="2.3" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="16" r="2.3" stroke="currentColor" stroke-width="1.6"/></svg>',
       default: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 7.6a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2v7.1a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.6Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
     },
+    // 分类级图标（v0.12.0）：常用分类用更贴切的轮廓，其余回退到分组图标
+    cat: {
+      system_temp: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6.6 3.6h10.8M6.6 20.4h10.8M7.2 3.6c0 3.9 2.3 5.5 4.8 6.9 2.5-1.4 4.8-3 4.8-6.9M7.2 20.4c0-3.9 2.3-5.5 4.8-6.9 2.5 1.4 4.8 3 4.8 6.9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      system_logs: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6.4 3.4h7.2l4 4v13.2H6.4V3.4Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13.6 3.4v4h4M9.3 11.6h5.4M9.3 15h5.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+      gpu_caches: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.4" y="6" width="17.2" height="12" rx="2.4" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="1.6"/><path d="M8 3.4V6M16 3.4V6M8 18v2.6M16 18v2.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+      wechat_cache: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.6 6.4A2.4 2.4 0 0 1 7 4h10a2.4 2.4 0 0 1 2.4 2.4v6.4A2.4 2.4 0 0 1 17 15.2h-6.2L6.4 18.6v-3.4H7a2.4 2.4 0 0 1-2.4-2.4V6.4Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.5 8.9h7M8.5 11.7h4.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+      web_cache: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.6"/><path d="M3.8 12h16.4M12 3.8c2.4 2.2 3.6 4.9 3.6 8.2s-1.2 6-3.6 8.2c-2.4-2.2-3.6-4.9-3.6-8.2s1.2-6 3.6-8.2Z" stroke="currentColor" stroke-width="1.5"/></svg>',
+      browser_data: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.6"/><path d="M3.8 12h16.4M12 3.8c2.4 2.2 3.6 4.9 3.6 8.2s-1.2 6-3.6 8.2c-2.4-2.2-3.6-4.9-3.6-8.2s1.2-6 3.6-8.2Z" stroke="currentColor" stroke-width="1.5"/></svg>',
+      browser_privacy: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.4 5.2 6v5.2c0 4 2.8 7.4 6.8 9.2 4-1.8 6.8-5.2 6.8-9.2V6L12 3.4Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m9 12 2.1 2.1 4-4.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      dev_caches: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m8.2 8.2-3.7 3.8 3.7 3.8M15.8 8.2l3.7 3.8-3.7 3.8M13.4 5.6l-2.8 12.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      database_compact: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><ellipse cx="12" cy="6.4" rx="7" ry="3" stroke="currentColor" stroke-width="1.6"/><path d="M5 6.4v5.2c0 1.6 3.1 3 7 3s7-1.4 7-3V6.4M5 11.6v5.2c0 1.6 3.1 3 7 3s7-1.4 7-3v-5.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+      usage_traces: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.2 12h3.9l2.1-5.4 3.7 10.8 2.2-5.4h5.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      windows_old: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.6" y="4.4" width="16.8" height="4.2" rx="1.2" stroke="currentColor" stroke-width="1.6"/><path d="M5.2 8.6v9.6a1.6 1.6 0 0 0 1.6 1.6h10.4a1.6 1.6 0 0 0 1.6-1.6V8.6M9.5 12.4h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+      hidden_installer_backups: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3.4 8 4.2v8.8l-8 4.2-8-4.2V7.6L12 3.4Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 7.6 12 12l8-4.4M12 12v8.6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+      recycle_and_diagnostics: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5.5 9.2V7.6a1.6 1.6 0 0 1 1.6-1.6h8.4a1.6 1.6 0 0 1 1.6 1.6v1.6M14.6 4.4l2.5 1.6-2.5 1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M18.5 14.8v1.6a1.6 1.6 0 0 1-1.6 1.6H8.5a1.6 1.6 0 0 1-1.6-1.6v-1.6M9.4 19.6 6.9 18l2.5-1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    },
   };
 
   function groupIcon(group) {
     return (ICON.group && ICON.group[group]) || ICON.group.default;
+  }
+
+  /** 分类级图标优先；未单独设计的分类回退到分组图标。 */
+  function categoryIcon(cat) {
+    return (ICON.cat && ICON.cat[cat.key]) || groupIcon(cat.group);
   }
 
   const NOTE_LABELS = { web: '网页版', cli: '命令行', mcp: 'MCP', shred: '粉碎' };
@@ -131,11 +152,40 @@
     if (meta) meta.setAttribute('content', dark ? '#060b0e' : '#eef4f0');
   }
 
-  function toggleTheme() {
-    const next = currentTheme() === 'dark' ? 'light' : 'dark';
+  function applyTheme(next) {
     document.documentElement.setAttribute('data-theme', next);
     try { localStorage.setItem(THEME_KEY, next); } catch (err) { /* 隐私模式忽略 */ }
     syncThemeUI();
+  }
+
+  function prefersReducedMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function toggleTheme() {
+    const next = currentTheme() === 'dark' ? 'light' : 'dark';
+    // 主题切换走 View Transitions：以按钮为圆心做圆形扩散（不支持/减弱动效时直接切）。
+    if (typeof document.startViewTransition === 'function' && !prefersReducedMotion()) {
+      const btn = $('#btn-theme');
+      const rect = btn ? btn.getBoundingClientRect() : null;
+      const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+      const y = rect ? rect.top + rect.height / 2 : 0;
+      const radius = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y)
+      );
+      try {
+        const transition = document.startViewTransition(() => applyTheme(next));
+        transition.ready.then(() => {
+          document.documentElement.animate(
+            { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+            { duration: 560, easing: 'cubic-bezier(0.22, 0.9, 0.24, 1)', pseudoElement: '::view-transition-new(root)' }
+          );
+        }).catch(() => { /* 动画快照失败时主题已经切换 */ });
+        return;
+      } catch (err) { /* 回退到直接切换 */ }
+    }
+    applyTheme(next);
   }
 
   // ------------------------------------------------------------------------
@@ -161,7 +211,11 @@
     modal: null,
     drawerOpen: false,
     history: null,
+    freshList: false, // 扫描刚完成：下一次 renderList 给卡片加错峰入场（只播一次）
   };
+
+  // Hero 中心数字的滚动动画状态（from → to 用 rAF 插值，扫描中/减弱动效时直接写值）
+  const heroNumber = { last: null, raf: 0 };
 
   // ------------------------------------------------------------------------
   // API
@@ -226,9 +280,8 @@
     const node = el('div', { class: `toast ${kind}`, text: message });
     host.append(node);
     setTimeout(() => {
-      node.style.opacity = '0';
-      node.style.transition = 'opacity .2s ease';
-      setTimeout(() => node.remove(), 220);
+      node.classList.add('is-leaving');
+      setTimeout(() => node.remove(), 240);
     }, timeout);
   }
 
@@ -310,6 +363,23 @@
           ? '默认：移入回收站 · 可恢复'
           : '默认：永久删除'
         : '回收站不可用';
+      // 系统盘容量（/api/state 的可选只读字段；旧服务端没有 disk 时隐藏整行）
+      const diskRow = $('#disk-row');
+      const disk = S.boot.disk;
+      if (diskRow) {
+        if (disk && Number(disk.total_bytes) > 0) {
+          diskRow.hidden = false;
+          const pct = Math.max(0, Math.min(100, Number(disk.percent_used) || 0));
+          $('#disk-drive').textContent = disk.drive ? `${disk.drive} 系统盘` : '系统盘';
+          $('#disk-free').textContent = disk.free;
+          $('#disk-total').textContent = `共 ${disk.total} · 已用 ${pct.toFixed(1)}%`;
+          const usedBar = $('#disk-used');
+          usedBar.style.width = `${pct}%`;
+          usedBar.classList.toggle('is-high', pct >= 90);
+        } else {
+          diskRow.hidden = true;
+        }
+      }
     }
   }
 
@@ -319,6 +389,8 @@
     if (!ring) return;
     const p = Math.max(0, Math.min(100, Number(pct) || 0));
     ring.style.strokeDashoffset = String(100 - p);
+    // 0% 时圆头 linecap 仍会画出一个蓝点；直接隐藏填充弧，避免空状态出现“幽灵圆点”。
+    ring.style.opacity = p > 0 ? '1' : '0';
   }
 
   /** 环形仪表口径：有勾选时 = 已选体积占比；未勾选时 = 推荐清理体积占比。 */
@@ -363,6 +435,44 @@
   }
 
   /**
+   * Hero 中心数字：数值变化用 rAF 平滑滚动（减弱动效 / 无旧数值时直接写值）。
+   * 扫描过程中由 renderHero 直接写「扫描中…」或发现体积，不走这里。
+   */
+  function cancelHeroNumberAnim() {
+    if (heroNumber.raf) cancelAnimationFrame(heroNumber.raf);
+    heroNumber.raf = 0;
+  }
+
+  function setHeroNumber(bytes) {
+    const el = $('#hero-size');
+    const to = Math.max(0, Number(bytes) || 0);
+    if (!el) return;
+    const from = heroNumber.last;
+    if (!(Number.isFinite(from) && from > 0 && from !== to) || prefersReducedMotion()) {
+      cancelHeroNumberAnim();
+      el.textContent = formatBytes(to);
+      heroNumber.last = to;
+      return;
+    }
+    cancelHeroNumberAnim();
+    const start = performance.now();
+    const duration = 460;
+    const tick = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      el.textContent = formatBytes(from + (to - from) * eased);
+      if (t < 1) {
+        heroNumber.raf = requestAnimationFrame(tick);
+      } else {
+        heroNumber.raf = 0;
+        heroNumber.last = to;
+        el.textContent = formatBytes(to);
+      }
+    };
+    heroNumber.raf = requestAnimationFrame(tick);
+  }
+
+  /**
    * 环形仪表 + 中心数字 + 说明 pill：
    *  - 未勾选：中心 = 可清理总量，弧长 = 推荐方案占比；
    *  - 已勾选：中心 = 已选体积，弧长 = 已选占可清理总量的比例。
@@ -380,14 +490,13 @@
     const total = S.scan.totals.size_bytes;
     const pct = selectionPct(sel);
     setGauge(pct);
-    const sizeEl = $('#hero-size');
     const labelEl = $('#hero-gauge-label');
     if (sel.targets > 0) {
-      sizeEl.textContent = formatBytes(sel.bytes);
+      setHeroNumber(sel.bytes);
       labelEl.textContent = '已选空间';
       pill.textContent = `已选 ${pct}% · 共 ${formatBytes(total)}`;
     } else {
-      sizeEl.textContent = formatBytes(total);
+      setHeroNumber(total);
       labelEl.textContent = '可清理空间';
       pill.textContent = pct > 0 ? `推荐方案 ${pct}%` : '';
     }
@@ -417,8 +526,14 @@
     for (const risk of ['safe', 'moderate', 'risky']) {
       const node = document.getElementById(`legend-${risk}`);
       if (node) node.textContent = '';
+      const seg = document.getElementById(`risk-seg-${risk}`);
+      if (seg) seg.style.width = '0%';
     }
+    const riskBar = $('#risk-bar');
+    if (riskBar) riskBar.hidden = true;
     if (S.bootError) {
+      cancelHeroNumberAnim();
+      heroNumber.last = null;
       sizeEl.textContent = '—';
       catsEl.textContent = '服务连接失败';
       tgtEl.textContent = '—';
@@ -434,6 +549,8 @@
       return;
     }
     if (S.scanning) {
+      cancelHeroNumberAnim();
+      heroNumber.last = null;
       const st = (S.scanLive && S.scanLive.stats) || {};
       const prog = (S.scanLive && S.scanLive.progress) || {};
       const cur = Number(prog.current || 0);
@@ -470,13 +587,17 @@
       modeEl.textContent = S.scan.deep ? '深度扫描' : '标准扫描';
       for (const risk of ['safe', 'moderate', 'risky']) {
         const node = document.getElementById(`legend-${risk}`);
-        if (!node) continue;
         const bytes = S.scan.categories
           .filter((c) => c.risk === risk)
           .reduce((n, c) => n + c.size_bytes, 0);
-        node.textContent = bytes > 0 ? formatBytes(bytes) : '';
+        if (node) node.textContent = bytes > 0 ? formatBytes(bytes) : '';
+        const seg = document.getElementById(`risk-seg-${risk}`);
+        if (seg) seg.style.width = t.size_bytes > 0 ? `${((bytes / t.size_bytes) * 100).toFixed(1)}%` : '0%';
       }
+      if (riskBar) riskBar.hidden = !(t.size_bytes > 0);
     } else {
+      cancelHeroNumberAnim();
+      heroNumber.last = null;
       sizeEl.textContent = '—';
       catsEl.textContent = '等待扫描';
       tgtEl.textContent = '— 个目标';
@@ -656,7 +777,7 @@
       'div',
       { class: 'cat-head' },
       el('label', { class: 'check' }, cb),
-      el('span', { class: 'cat-icon', 'aria-hidden': 'true', html: groupIcon(groupKey) }),
+      el('span', { class: 'cat-icon', 'aria-hidden': 'true', html: categoryIcon(cat) }),
       el('div', { class: 'cat-main' }, el('h3', { class: 'cat-title' }, cat.label, ...badges), noteText ? el('p', { class: 'cat-note', title: noteText, text: noteText }) : null),
       el('div', { class: 'cat-side' }, metrics, expandBtn)
     );
@@ -672,7 +793,9 @@
       el(
         'div',
         { class: 'targets-head' },
-        el('span', { text: `目标明细 · 共 ${cat.target_count} 项` }),
+        el('span', {
+          text: `目标明细 · 共 ${cat.target_count} 项${Number(cat.file_count) > 0 ? ` · ${cat.file_count} 个文件` : ''}`,
+        }),
         el('span', { class: 'spacer' }),
         el('button', { class: 'link-btn', type: 'button', onclick: () => { selectCategory(cat); selectionChanged(); } }, '全选'),
         el('button', { class: 'link-btn', type: 'button', onclick: () => { deselectCategory(cat); selectionChanged(); } }, '全不选')
@@ -720,10 +843,24 @@
     };
     if (ctx.q) {
       add(ICON.search, `没有找到匹配「${ctx.q}」的分类`, '试试更短的关键词，或清空搜索后重新浏览。');
+      empty.append(el('button', {
+        class: 'link-btn', type: 'button',
+        onclick: () => { const input = $('#search'); input.value = ''; S.search = ''; renderList(); input.focus(); },
+      }, '清空搜索'));
     } else if (S.filter === 'selected') {
       add(ICON.checkCircle, '还没有选中任何内容', '回到“全部”，勾选分类或展开后逐项挑选。');
+      empty.append(el('button', {
+        class: 'link-btn', type: 'button',
+        onclick: () => { const all = document.querySelector('.filter-btn[data-filter="all"]'); if (all) all.click(); },
+      }, '回到「全部」'));
     } else if (S.scan && S.scan.totals.target_count === 0) {
       add(ICON.leaf, '很干净，没有发现可清理的内容', '可以试试开启“深度扫描”，查看更多可清理的缓存。');
+      if (!S.scan.deep) {
+        empty.append(el('button', {
+          class: 'btn btn-primary btn-sm', type: 'button',
+          onclick: () => { $('#toggle-deep').checked = true; startScan(); },
+        }, '开启深度扫描并重新扫描'));
+      }
     } else {
       add(ICON.sparkles, '当前没有可显示的分类', '可以切换筛选条件，或显示高风险分类。');
     }
@@ -739,6 +876,8 @@
   }
 
   function renderList() {
+    const fresh = S.freshList;
+    S.freshList = false;
     const list = $('#category-list');
     list.replaceChildren();
     const empty = $('#empty-state');
@@ -787,6 +926,7 @@
     }
     const order = S.boot.group_order.filter((g) => byGroup.has(g));
     for (const g of byGroup.keys()) if (!order.includes(g)) order.push(g);
+    let cardIndex = 0;
     for (const g of order) {
       const groupItems = sortCats(byGroup.get(g));
       const totalBytes = groupItems.reduce((s, c) => s + c.size_bytes, 0);
@@ -798,7 +938,15 @@
           el('span', { class: 'group-line' }),
           el('span', { class: 'group-meta', text: `${groupItems.length} 个分类 · ${formatBytes(totalBytes)}` }))
       );
-      for (const c of groupItems) list.append(renderCard(c));
+      for (const c of groupItems) {
+        const card = renderCard(c);
+        if (fresh) {
+          card.classList.add('is-enter');
+          card.style.setProperty('--i', String(Math.min(cardIndex, 12)));
+        }
+        cardIndex += 1;
+        list.append(card);
+      }
     }
     if (!S.showRisky && hiddenRisky > 0 && !q) {
       list.append(
@@ -878,6 +1026,7 @@
       S.scanning = false;
       S.scanLive = null;
       S.scan = job.result;
+      S.freshList = true;
       renderAll();
       const t = S.scan.totals;
       // v0.10.1：扫描后刷新 /api/state，让回收站占用与管理员状态保持最新
@@ -967,6 +1116,7 @@
     S.modal = null;
     $('#modal-backdrop').hidden = true;
     $('#modal-body').replaceChildren();
+    for (const old of $$('#modal > .modal-foot')) old.remove();
     // v0.10.1：清理方式是一次性选择——取消/关闭后回到默认模式，
     // 避免下次打开时意外沿用上次在弹窗里试过的“永久删除”。
     if (S.boot) S.mode = S.boot.default_mode === 'permanent' ? 'permanent' : 'recycle';
@@ -1698,6 +1848,23 @@
         el('p', { text: '还没有清理记录。完成一次清理后，可以在这里查看并撤销。' })));
       return;
     }
+    // 历史汇总：按当前列出的记录（最多 60 条）累加，清理次数取服务端 total。
+    const sum = { deleted: 0, freed: 0, recycled: 0 };
+    for (const s of sessions) {
+      sum.deleted += Number(s.deleted) || 0;
+      sum.freed += Number(s.freed_bytes) || 0;
+      sum.recycled += Number(s.recycled_bytes) || 0;
+    }
+    const totalCount = Number((S.history && S.history.total) || sessions.length);
+    body.append(el('div', {
+      class: 'history-summary',
+      title: `按当前列出的 ${sessions.length} 条记录汇总`,
+    },
+      el('div', { class: 'hs-item' }, el('span', { text: '清理次数' }), el('strong', { text: String(totalCount) })),
+      el('div', { class: 'hs-item' }, el('span', { text: '处理目标' }), el('strong', { text: String(sum.deleted) })),
+      el('div', { class: 'hs-item' }, el('span', { text: '已释放' }), el('strong', { text: formatBytes(sum.freed) })),
+      el('div', { class: 'hs-item' }, el('span', { text: '进回收站' }), el('strong', { text: formatBytes(sum.recycled) })),
+    ));
     for (const s of sessions) {
       const item = el('div', { class: 'history-item' });
       const top = el('div', { class: 'history-top' });

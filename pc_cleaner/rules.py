@@ -334,6 +334,11 @@ CATEGORY_META: dict[str, dict[str, Any]] = {
         "description": "Microsoft Store、OneDrive、Slack/Discord/Teams 日志与 Service Worker、VS Code、Notion/Obsidian/Signal 缓存；只清可重建缓存，不碰聊天记录、登录态、云文件",
         "risk": "moderate",
     },
+    "ai_app_caches": {
+        "label": "AI 桌面应用缓存",
+        "description": "豆包桌面版的 Chromium/Gecko 网页缓存、SDK 日志、Service Worker 脚本缓存、修复下载缓存与任务沙箱 npm/Python/下载缓存；DSH 桌面版的 Chromium 缓存/日志与更新包缓存。只清可重建叶目录，不碰豆包 User Data 整体/任务环境、DSH 会话/凭据或 MCP 运行状态",
+        "risk": "moderate",
+    },
     "game_caches": {
         "label": "游戏平台缓存",
         "description": "Steam / Epic / Battle.net / GOG / Riot / 完美世界竞技平台缓存",
@@ -351,7 +356,7 @@ CATEGORY_META: dict[str, dict[str, Any]] = {
     },
     "dev_caches": {
         "label": "开发工具缓存",
-        "description": "pnpm/npm/pip/uv/yarn/Go/cargo/NuGet/Gradle 缓存与散落工具缓存；不随 --all 选中",
+        "description": "pnpm/npm/node-gyp/pip/uv/yarn/Go/cargo/NuGet/Gradle 缓存与散落工具缓存；不随 --all 选中",
         "risk": "moderate",
     },
     "downloads": {
@@ -693,6 +698,7 @@ CATEGORY_GROUPS: dict[str, str] = {
     "remote_desktop_caches": "apps",
     "app_caches_extra": "apps",
     "collab_app_caches": "apps",
+    "ai_app_caches": "apps",
     "dev_caches": "dev",
     "dev_purge": "dev",
     "downloads": "downloads",

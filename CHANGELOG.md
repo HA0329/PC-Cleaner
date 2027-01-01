@@ -1,7 +1,93 @@
 # Changelog
 
-> 本文件维护最近版本（0.9.12–0.11.0）。更早的 0.2.0–0.9.11 见
+> 本文件维护最近版本（0.9.12–0.12.1）。更早的 0.2.0–0.9.11 见
 > [docs/changelog-archive.md](docs/changelog-archive.md)。
+
+## 0.12.1 (2027-01)
+
+> 主题：**复核 2027-01-01 新装应用（豆包 / DSH）的 AppData 落盘，补齐 `ai_app_caches` 规则**。
+> 只增可重建的叶缓存 / 日志目录；不扩到用户数据、会话、数据库或任务环境。规则 41 分类 / 441 目标 / 37 deep。
+
+### 本轮实测发现
+
+- DSH 桌面壳 `%APPDATA%/@deepseek-ai/dsh-desktop`（Electron/Chromium）实际写有 `Cache` 6.25 MB、`Code Cache` 0.42 MB、
+  `GPUCache` 1.57 MB、`GrShaderCache` 5.64 MB、`DawnGraphiteCache` / `DawnWebGPUCache` / `ShaderCache` 各 0.53 MB、
+  `GPUPersistentCache` 与 `logs`；此前只覆盖了 `%LOCALAPPDATA%/@deepseek-aidsh-desktop-updater` 的 `installer.exe`（约 299 MB）。
+- 豆包 2.40.20 还写 `User Data/gecko_cache`（17.88 MB）、`Default/Service Worker/ScriptCache`（2.08 MB）、
+  `sdk_storage/log`（约 14.4 MB，仅日志；同级仍是 settings / messages / im / cookie 数据库）、`repair/cache`（约 4.9 MB）、
+  `sandbox_runtime/.cache/python`（pyc 缓存）。
+- 同日 AppData 其他条目复核：NVIDIA `DXCache`、`D3DSCache`、`node-gyp/Cache`、`npm-cache` 的 `_npx` / `_cacache` / `_logs`、
+  `perfectworldarena` 的网页缓存 / 分区已有规则；`Temp` 由 `system_temp` 整体覆盖（含 `dsh-*` 临时目录）；
+  `IconCache.db` 与 LocalLow `CryptnetUrlCache` 属 Windows 系统缓存；`pc_cleaner` 自身配置 / 历史、`DoubaoLinkRouter`、
+  MCP 状态（`chrome-devtools-mcp`、`JianyingHubMCP`、`dreamina_novel_cli`、`mongodb`）、`mssdk` / `jimeng-novel` / `ShareConfig`
+  的遥测与配置、`aha_doctor` 诊断日志保持不动（不纳入自动清理）。另：用户目录 `C:\Users\<用户>\Doubao` 仅有一个空的
+  `skills` 子目录（0 文件），属豆包技能 / 用户数据容器，不是可清缓存，未纳入规则。
+
+### 规则更新
+
+- `rules.json` 的 `ai_app_caches` 从 13 条扩到 **27 条**：新增 5 条豆包（`gecko_cache`、`Default/Service Worker/ScriptCache`、
+  `sdk_storage/log`、`repair/cache`、`sandbox_runtime/.cache/python`）与 9 条 DSH 桌面壳（`Cache`、`Code Cache`、`GPUCache`、
+  `GrShaderCache`、`DawnGraphiteCache`、`DawnWebGPUCache`、`ShaderCache`、`GPUPersistentCache`、`logs`）；
+  全部 `clear_dir` + `skip_if_in_use`，仍为 low confidence / moderate / `all_excluded`，不进入推荐或 `--all`。
+- 更新 `rules.py` 的 `CATEGORY_META["ai_app_caches"]` 描述，以及 `rules.json` 的 `note` / `trust.scope` / `trust.rationale`
+  与顶层 description；明确写上 `Default/.doubao`（agent_mode 工作区）、`sdk_storage` 数据库、`sandbox_runtime/bases`、
+  `sandbox_envs_dir`、`@deepseek-ai/dsh-desktop` 整目录与 `~/.dsh` 不在清理范围；`sdk_storage` 仅放行 `log` 叶目录。
+- 新增 `tests/test_v0121_ai_app_cache_expansion.py`（5 条）：新 14 条叶目录均 `clear_dir` + `skip_if_in_use`；
+  DSH 只允许 9 个缓存 / 日志子目录；豆包只允许明确日志 / 缓存叶目录；同日其他 AppData 条目不误伤；
+  规则计数 41 分类 / 441 目标 + trust 校验。
+- 既有计数回归测试 427 → 441；全量收集 **725** 条（723 passed / 2 skipped / 0 failed，管理员环境）。
+  同步 README、`docs/rules-audit.md`、版本号 0.12.1 与目录名 `PC-Cleaner-v0.12.1`。
+- 交付包审查修复：清理交付包内的 `.mypy_cache/.pytest_cache/.ruff_cache/__pycache__`；恢复变更文件的仓库既有 CRLF 行尾；
+  恢复 `pc_cleaner/commands.py` 的跨平台 mypy 类型标注修复；恢复 `pc_cleaner.bat` 找不到 Python 3.12+ 时的错误提示与
+  `pause` 及回归测试 `test_cli_bat_keeps_missing_python_error`（测试总数 724→725）。
+
+## 0.12.0 (2026-12)
+
+> 主题：**持续打磨 · 动效系统 / 信息可视化 / 全流程补全**。在 v0.11.0 Aurora Glass 上继续精修；
+> 不改变扫描 / 删除 / 安全闸门逻辑；规则库后续补充至 41 分类 / 427 目标 / 37 deep。
+
+### 规则库补充（2027-01-01）
+
+- 新增 `ai_app_caches`（13 条，moderate + all_excluded + low）：豆包桌面版 Chromium 的网页/代码/GPU 缓存、任务沙箱 npm `_cacache`/`_npx`/`_logs` 与运行时下载缓存，以及 DSH 桌面版更新包缓存（`%LOCALAPPDATA%/@deepseek-aidsh-desktop-updater`，本机约 299 MB）。仅清可重建叶目录并全部 `skip_if_in_use`；不把 Doubao 用户数据整体、`sdk_storage`、`sandbox_runtime/bases`、`sandbox_envs_dir`、`~/.dsh` 或桌面壳数据目录列为目标；`JianyingHubMCP`、`chrome-devtools-mcp`、`dreamina_novel_cli` 与 `DoubaoLinkRouter` 等运行/状态目录保留。
+- `dev_caches` 新增 node-gyp 头文件缓存（`%LOCALAPPDATA%/node-gyp/Cache`，本机约 59 MB），清后编译原生模块时按需重新下载。
+- 证据：新增 `dsh-desktop-docs`（官方卸载清理文档）与 `node-gyp-docs`（官方 README）；豆包路径为本机实测、保持 low confidence。`Temp` 与 `D3DSCache` 已有 `system_temp` / `gpu_caches` 规则覆盖，无需重复添加。
+- 规则数 40 分类 / 413 目标 → **41 分类 / 427 目标**，deep_only 仍为 37；同步更新 README、`docs/rules-audit.md` 与计数回归测试，新增 `tests/test_v0120_ai_app_caches.py`（5 条）；全量收集 719 条用例。
+
+### 动效
+
+- 主题切换新增 **View Transitions 圆形扩散**（以 ☀/☾ 按钮为圆心，560ms；不支持 `startViewTransition`
+  或 `prefers-reduced-motion` 时直接切换）；配套 `::view-transition-*` 规则。
+- **Hero 中心数字滚动**：在「可清理总量 ⇄ 已选体积」间用 rAF 插值（460ms easeOutCubic）；扫描中 / 减弱动效时直接写值。
+- 扫描完成后分类卡按 40ms 错峰入场（只播一次）；目标明细展开渐现；勾选框 tick-pop；结果图标 pop + 主数字 rise；
+  首次进入时顶栏下落、Hero 卡上浮。
+- 扫描中：进度条流光（scan-flow）、环形弧呼吸光晕、状态标签闪烁；toast 离场改为滑出淡出（`is-leaving`）。
+- `prefers-reduced-motion` 下同时清零 `animation-delay`，避免错峰动画在减弱动效时仍有延迟。
+
+### 信息展示
+
+- `/api/state` 新增只读 **`disk`** 快照（Windows 取 `%SystemDrive%`，通常 C:）：total/used/free bytes、
+  格式化值、`percent_used`；统计失败为 `null`，不阻断页面。Hero 左侧新增
+  「C: 系统盘 · 110.78 GB 可用 · 共 150 GB · 已用 26.1%」+ 进度条（≥90% 警示色）。
+- 概览卡新增**风险分布堆叠条**（安全 / 谨慎 / 高风险宽度 = 体积占比），与带体积图例联动；空扫描自动隐藏。
+- 历史抽屉顶部新增**汇总**：清理次数 / 处理目标 / 已释放 / 进回收站（按列出的最多 60 条记录汇总，total 取服务端）。
+- 目标明细标题补上「N 个文件」；常用分类换用**分类级图标**（日志、临时文件、GPU、微信、浏览器、隐私、开发、
+  数据库、使用痕迹、Windows.old 等），未单独设计的分类回退分组图标。
+- 空结果状态可直接「开启深度扫描并重新扫描」；搜索无结果提供「清空搜索」；「已选」筛选空态提供「回到全部」。
+
+### 流程与修复
+
+- 修复空状态 0% 环形仪表因圆头 linecap 出现的蓝色“幽灵点”（`pct=0` 时隐藏填充弧）。
+- 关闭弹窗时同步移除上一次移到 `#modal` 下的 footer；重新渲染前同样先清理。
+- 空态 / 错误态 / 预览失败等继续可恢复；本轮用注入 mock 的隔离流程验证：零结果 → 深度扫描 CTA、扫描失败 → 重试、
+  预览失败 → 重试预览、永久删除二次确认、运行中 → 部分成功结果 → 撤销 → 恢复结果、清空回收站、历史汇总。
+
+### 测试与文档
+
+- 新增 `tests/test_v112_ui_polish.py`（15 条）：disk 快照 / 异常 / SystemDrive / state 接线、磁盘行、风险条、
+  历史汇总、文件数、分类级图标、空态动作、View Transition、数字滚动、错峰入场、微动效与 toast 退场、弹窗 footer 清理。
+- 全量收集 **714** 条（712 passed / 2 skipped / 0 failed，管理员环境）。
+- 更新 `README.md`、`docs/web-ui.md`、`docs/json-contract.md`（`/api/state.disk`）、`docs/rules-audit.md`、
+  `docs/screenshots/*` 为 v0.12.0；版本 / 目录名同步。
 
 ## 0.11.0 (2026-12)
 
@@ -63,15 +149,11 @@
   环形仪表标记与 JS 驱动、按钮图标不被文案覆盖、分组图标覆盖与兜底、导航/卡片/分组标题带图标、
   Ctrl+K/Esc、单条 toast 与弹窗清理、清理方式图标/危险态、自定义复选框、响应式断点、离线无外链、新资源打包、
   a11y 守卫、深浅色对勾差异；设计评审后补 6 条语义/交互契约（应用推荐文案、风险图例、
-  部分成功警示态、弹窗滚动结构、历史中文化、清空回收站单提示与可读禁用按钮）。全量收集 **700** 条
-  （698 passed / 2 skipped / 0 failed，管理员环境）。
+  部分成功警示态、弹窗滚动结构、历史中文化、清空回收站单提示与可读禁用按钮）。全量收集 **699** 条
+  （697 passed / 2 skipped / 0 failed，管理员环境）。
 - `README.md`、`docs/web-ui.md`（§4 信息架构、§5.7 键盘、§6 视觉规范重写、§8 结构、§9 验证、§9.1 截图）、
   `docs/json-contract.md`、`rules.json` / `pyproject.toml` / `__init__.py` 同步 0.11.0；
   `docs/rules-audit.md` 重新生成。`pc_cleaner_web.bat` / `pc_cleaner.bat` 版本注释同步（CRLF 不变）。
-- 交付包审查修复：恢复 `pc_cleaner.bat` 在找不到 Python 3.12+ 时的错误提示与 `pause`（并补回归测试
-  `test_cli_bat_keeps_missing_python_error`）；清理交付包内的 `.mypy_cache/.pytest_cache/.ruff_cache/__pycache__`；
-  变更文件行尾与仓库既有 CRLF 风格保持一致；`_cmd_export_scan` 改为显式局部变量与 `dict[str, Any]` 标注，
-  修复 Windows 上 mypy 对混合类型字典的推断报错。
 
 ## 0.10.1 (2026-12)
 

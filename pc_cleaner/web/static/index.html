@@ -26,7 +26,7 @@
           </svg>
         </span>
         <div class="brand-text">
-          <strong>PC Cleaner <span class="ver-chip" id="app-version">v0.11.0</span></strong>
+          <strong>PC Cleaner <span class="ver-chip" id="app-version">v0.12.1</span></strong>
           <span>本地清理控制台</span>
         </div>
       </div>
@@ -59,6 +59,14 @@
         <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> 本地安全清理 <span class="eyebrow-sep" aria-hidden="true">/</span> 默认移入回收站</p>
         <h1 id="hero-title">让电脑，<em>轻一点。</em></h1>
         <p class="lede">扫描可重建的缓存与临时文件。先预览、再确认；默认移入回收站，随时可以撤销。</p>
+        <div class="disk-row" id="disk-row" hidden>
+          <div class="disk-head">
+            <span class="disk-name" id="disk-drive">系统盘</span>
+            <span class="disk-free"><strong id="disk-free">—</strong> 可用</span>
+            <span class="disk-total" id="disk-total"></span>
+          </div>
+          <div class="disk-track" role="presentation"><span id="disk-used"></span></div>
+        </div>
         <div class="hero-actions">
           <button class="btn btn-primary btn-lg" id="btn-recommend" type="button" disabled>
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true"><path d="m12 3.6 1.9 5.2 5.2 1.9-5.2 1.9L12 17.8l-1.9-5.2L4.9 10.7l5.2-1.9L12 3.6Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m18.8 15.2.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7.7-1.9Z" fill="currentColor"/></svg>
@@ -126,6 +134,12 @@
             <span class="hero-stat-label">扫描模式</span>
             <strong id="hero-mode">—</strong>
           </div>
+        </div>
+
+        <div class="risk-bar" id="risk-bar" hidden aria-hidden="true">
+          <span class="risk-seg safe" id="risk-seg-safe"></span>
+          <span class="risk-seg moderate" id="risk-seg-moderate"></span>
+          <span class="risk-seg risky" id="risk-seg-risky"></span>
         </div>
 
         <div class="hero-foot">

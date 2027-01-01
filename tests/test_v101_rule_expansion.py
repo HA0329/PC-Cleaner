@@ -18,8 +18,8 @@ def _category(key: str) -> dict:
 
 def test_expanded_rule_count_and_category_count() -> None:
     data = _data()
-    assert len(data["categories"]) == 40
-    assert sum(len(c["targets"]) for c in data["categories"]) == 413
+    assert len(data["categories"]) == 41
+    assert sum(len(c["targets"]) for c in data["categories"]) == 441
 
 
 def test_poetry_and_bun_cache_rules_are_documented_and_opt_in() -> None:
@@ -138,7 +138,7 @@ def test_unity_upm_cache_is_opt_in_and_documents_custom_location_override() -> N
     assert "unity-upm-docs" in category["trust"]["sources"]
 
 
-def test_rule_expansion_total_is_413_without_new_categories() -> None:
+def test_rule_expansion_total_is_441_with_ai_app_category() -> None:
     data = _data()
-    assert len(data["categories"]) == 40
-    assert sum(len(c["targets"]) for c in data["categories"]) == 413
+    assert len(data["categories"]) == 41
+    assert sum(len(c["targets"]) for c in data["categories"]) == 441

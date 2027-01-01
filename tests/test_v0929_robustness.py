@@ -258,8 +258,8 @@ def test_builtin_risk_distribution_unchanged():
     dist = {"safe": 0, "moderate": 0, "risky": 0}
     for s in specs:
         dist[s["risk"]] += 1
-    assert dist == {"safe": 11, "moderate": 22, "risky": 7}
-    assert len(specs) == 40
+    assert dist == {"safe": 11, "moderate": 23, "risky": 7}
+    assert len(specs) == 41
 
 
 # ---------------------------------------------------------------------------

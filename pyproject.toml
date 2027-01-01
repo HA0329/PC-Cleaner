@@ -7,7 +7,7 @@ name = "pc-junk-cleaner"
 version = "0.12.1"
 description = "为个人电脑定制的安全垃圾清理工具 (Windows 优先)"
 readme = "README.md"
-license = { text = "MIT" }
+license = { text = "PolyForm-Noncommercial-1.0.0" }
 authors = [{ name = "you" }]
 # v0.9.10：**只支持 Python 3.12+**。
 # 原因：代码里使用 PEP 701 的 f-string 写法（``f"{dim(f'…')}"`` —— 内层 f-string

@@ -285,4 +285,6 @@ UI 输出全部走 stderr 的进度组件，避免污染 `--json` / MCP stdout�
 
 ## 📄 License
 
-[MIT](LICENSE)
+本项目采用 [PolyForm Noncommercial License 1.0.0](LICENSE)：**仅允许非商业用途**，禁止任何形式的商业使用（包括但不限于出售、商业分发、付费服务或集成到商业产品中）。
+
+商业授权请联系仓库作者。
